@@ -23,6 +23,8 @@ import { VineThicket } from '../world/vinegate';
 import { solveKind, describeKind, type AbilityKind } from '../creatures/abilities';
 import { FlightController, type FlightState } from '../player/flight';
 import { JournalPanel } from '../ui/journal';
+import { AudioSynth, stepInterval } from '../audio/synth';
+import { skyPalette } from '../render/sky';
 import { writeSave, type SaveData } from '../save/storage';
 
 export interface GameOptions {
@@ -58,6 +60,10 @@ export class Game {
   private discovery: DiscoveryState;
   private readonly journal: JournalPanel;
   private discoveryTimer = 0;
+  private readonly audio = new AudioSynth();
+  private stepAccum = 0;
+  private prevVy = 0;
+  private wasGround = true;
   private befriendTarget: Creature | null = null;
   private saveTimer = 0;
   private readonly clock = new THREE.Clock();
@@ -148,6 +154,7 @@ export class Game {
       const resolved = this.resolveGates(this.player.position.x, this.player.position.z);
       this.player.position.x = resolved.x;
       this.player.position.z = resolved.z;
+      this.updateFootsteps(dt);
     }
     this.rig.update(dt, this.input);
     this.explorer.update(dt, this.player);
@@ -174,6 +181,7 @@ export class Game {
       this.scanDiscoveries(dt);
     }
     this.water.update(dt, this.player.position.x, this.player.position.z);
+    this.audio.update(dt, skyPalette(this.timeOfDay).dayFactor);
     this.sky.follow(this.player.position.x, this.player.position.y, this.player.position.z, this.timeOfDay);
     this.sky.setTimeOfDay(this.timeOfDay);
 
@@ -279,6 +287,7 @@ export class Game {
           this.party.add(target);
           this.discovery.recruit(target.species.id);
           this.refreshJournal();
+          this.audio.befriend();
           this.hud.toast(`${target.species.name} joined your party!`);
           this.hud.setParty(this.party.info());
           this.hud.hidePrompt();
@@ -357,6 +366,29 @@ export class Game {
       this.refreshJournal();
       this.journal.toggle();
     }
+    if (this.input.consumePress('KeyM')) {
+      const muted = this.audio.toggleMute();
+      this.hud.toast(muted ? 'Sound muted (M).' : 'Sound on.');
+    }
+  }
+
+  /** Footstep cadence + jump/land sounds while walking. */
+  private updateFootsteps(dt: number): void {
+    const v = this.player.velocity;
+    const speed = Math.hypot(v.x, v.z);
+    if (this.player.onGround && speed > 2) {
+      this.stepAccum += speed * dt;
+      if (this.stepAccum >= stepInterval()) {
+        this.stepAccum = 0;
+        this.audio.step();
+      }
+    } else {
+      this.stepAccum = 0;
+    }
+    if (this.prevVy <= 0.5 && v.y > 3) this.audio.jump();
+    if (!this.wasGround && this.player.onGround) this.audio.land();
+    this.prevVy = v.y;
+    this.wasGround = this.player.onGround;
   }
 
   /** Throttled sighting scan: wild creatures nearby count as discoveries. */
@@ -370,6 +402,7 @@ export class Game {
       const d = Math.hypot(c.position.x - px, c.position.z - pz);
       if (d < 15 && this.discovery.discover(c.species.id)) {
         this.refreshJournal();
+        this.audio.discovery();
         this.hud.toast(`New species discovered: ${c.species.name}! (J — journal)`);
       }
     }
@@ -527,9 +560,15 @@ export class Game {
       if (snap.state !== this.lastFlightState) {
         const prev = this.lastFlightState;
         this.lastFlightState = snap.state;
-        if (snap.state === 'takeoff') this.hud.toast('Takeoff!');
-        else if (snap.state === 'landing') this.hud.toast('Landing…');
-        else if (snap.state === 'grounded' && prev === 'landing') this.hud.toast('Landed safely.');
+        if (snap.state === 'takeoff') {
+          this.audio.takeoff();
+          this.hud.toast('Takeoff!');
+        } else if (snap.state === 'landing') {
+          this.hud.toast('Landing…');
+        } else if (snap.state === 'grounded' && prev === 'landing') {
+          this.audio.landFlight();
+          this.hud.toast('Landed safely.');
+        }
       }
       return;
     }
@@ -570,6 +609,8 @@ export class Game {
       }
       const kind = solveKind(solver.species.capabilities, gate.solvableBy)!;
       gate.clear();
+      if (kind === 'smash') this.audio.smash();
+      else this.audio.cut();
       this.hud.toast(`${solver.species.name} ${describeKind(kind)} through! The way is open.`);
       this.saveGame();
       return;
@@ -647,11 +688,13 @@ export class Game {
   };
 
   private readonly onCanvasClick = (): void => {
+    this.audio.unlock();
     if (this.hud.titleVisible) this.hud.hideTitle();
     this.input.requestLock();
   };
 
   private readonly onGlobalKeyDown = (e: KeyboardEvent): void => {
+    this.audio.unlock();
     if (e.code === 'KeyH') this.hud.toggleHelp();
   };
 
@@ -675,6 +718,7 @@ export class Game {
     this.boulder.dispose();
     this.vine.dispose();
     this.journal.dispose();
+    this.audio.dispose();
     this.renderer.dispose();
     window.removeEventListener('resize', this.onResize);
   }
