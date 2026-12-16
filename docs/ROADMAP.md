@@ -32,7 +32,11 @@ First playable region: **Whispering Vale**. Status markers: ✅ done · 🔨 in 
 ## Phase 4 — Creature-powered exploration ✅ (core)
 - [x] Ground riding (mount/dismount, faster travel, sprint gallop)
 - [x] Environmental obstacle solvable by a creature ability (boulder gate: F)
-- [ ] One additional traversal mode (glide/flight or swimming)
+- [x] One additional traversal mode — **creature-powered flight** (Aerial
+      traversal): reusable `FlightController` + per-species `FlightProfile`
+      (capability-gated), grounded → takeoff → ascending → cruising →
+      descending → landing, terrain clearance, ceiling, stall limitation,
+      safe landing. Gustwing is the first flying mount. 22 flight tests.
 - [ ] Discovery reward when a creature ability opens new ground
 
 ## Phase 5 — Persistence & game loop ✅ VERIFIED (core) / 🔨 (polish)
@@ -46,6 +50,8 @@ First playable region: **Whispering Vale**. Status markers: ✅ done · 🔨 in 
 ## Phase 6 — World expansion ⬜ (future)
 - More biomes (desert, snowfields, caves), more creatures and abilities, weather,
   destructible terrain, construction, optional combat, mobile/touch controls.
+- More flying species (the shared FlightController just needs a new
+  `FlightProfile` per species — see src/player/flight.ts).
 
 ## Definition of success (tracked honestly)
 The project succeeds when the game launches, the player moves, procedural terrain exists,
@@ -66,4 +72,4 @@ Status of the Part 8.1 minimum playable checklist (updated 2026-12-16):
 11. Creature-powered environmental interaction ✅ (smash the boulder gate)
 12. Save/reload meaningful progress ✅ (localStorage)
 Rendering is verified by a human in the live preview; logic items are covered
-by the automated test suite (62 tests across 10 suites).
+by the automated test suite (84 tests across 11 suites).

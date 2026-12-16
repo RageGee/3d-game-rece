@@ -17,7 +17,8 @@ src/
               chunk (meshing + streaming), vegetation (instanced props),
               obstacle (boulder gate: collision + smashable shortcut)
   player/     controller (movement physics), cameraRig (orbit + collision),
-              explorer (procedural player character), flight (aerial traversal controller)
+              explorer (procedural player character),
+              flight (reusable aerial traversal: state machine + FlightProfile)
   creatures/  species (data tables + capability flags), models (procedural bodies),
               creature (entity + AI state machine), spawner (deterministic population),
               party (recruited followers, active selection)
@@ -47,7 +48,7 @@ Save files will be versioned JSON in `localStorage` (world seed, player state, p
 discovered species). The world itself is never stored — it is regenerated from the seed.
 
 ## Testing strategy
-* **Headless (Vitest, 10 suites / 62 tests):** determinism of rng/noise/terrain/spawners,
+* **Headless (Vitest, 11 suites / 84 tests):** determinism of rng/noise/terrain/spawners,
   river carving, biome rules, spawn validity, creature AI transitions, riding physics,
   party rules, boulder collision, save round-trip and corruption rejection, flight
   state machine (see `tests/`).

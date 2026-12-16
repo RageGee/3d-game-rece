@@ -18,6 +18,7 @@ import { Party } from '../creatures/party';
 import { Creature } from '../creatures/creature';
 import { speciesById } from '../creatures/species';
 import { BoulderGate } from '../world/obstacle';
+import { FlightController, type FlightState } from '../player/flight';
 import { writeSave, type SaveData } from '../save/storage';
 
 export interface GameOptions {
@@ -46,6 +47,8 @@ export class Game {
   readonly seedText: string;
   readonly seed: number;
   private mounted: Creature | null = null;
+  private flight: FlightController | null = null;
+  private lastFlightState: FlightState | null = null;
   private befriendProgress = 0;
   private befriendTarget: Creature | null = null;
   private saveTimer = 0;
@@ -163,6 +166,19 @@ export class Game {
     // HUD: a slow day clock (0..24h) for atmosphere; full cycle comes later.
     const timeOfDay = (9.5 + this.elapsed / 120) % 24;
     const biome = this.terrain.biomeAt(this.player.position.x, this.player.position.z);
+    let mode: string | undefined;
+    if (this.flight && this.flight.state !== 'grounded') {
+      const labels: Record<FlightState, string> = {
+        grounded: 'perched',
+        takeoff: 'takeoff',
+        ascending: 'climbing',
+        cruising: 'cruising',
+        descending: 'descending',
+        landing: 'landing',
+      };
+      const alt = this.player.position.y - this.terrain.height(this.player.position.x, this.player.position.z);
+      mode = `Flight: ${labels[this.flight.state]} · ${alt.toFixed(0)}m AGL`;
+    }
     this.hud.update(dt, {
       x: this.player.position.x,
       y: this.player.position.y,
@@ -170,6 +186,7 @@ export class Game {
       biome: biome.name,
       chunks: this.chunks.chunkCount,
       timeOfDay,
+      mode,
     });
 
     this.renderer.render(this.scene, this.camera);
@@ -198,9 +215,10 @@ export class Game {
   private updateInteraction(dt: number): void {
     const px = this.player.position.x;
     const pz = this.player.position.z;
+    const agl = this.player.position.y - this.terrain.height(px, pz);
 
-    // 1. Blocked shortcut (highest priority).
-    if (!this.boulder.smashed && this.boulder.distTo(px, pz) < 9.5) {
+    // 1. Blocked shortcut (highest priority; ground-level only).
+    if (!this.boulder.smashed && this.boulder.distTo(px, pz) < 9.5 && agl < 8) {
       const smasher = this.party.list().find((m) => m.species.capabilities.smash);
       if (smasher) {
         this.hud.showPrompt(`Press F — ${smasher.species.name} smashes the boulders`, null);
@@ -211,8 +229,8 @@ export class Game {
       return;
     }
 
-    // 2. Befriend a nearby wild creature (hold E).
-    const target = this.nearestWild(3.4);
+    // 2. Befriend a nearby wild creature (hold E; ground-level only).
+    const target = agl < 4 ? this.nearestWild(3.4) : null;
     if (target) {
       if (target !== this.befriendTarget) {
         this.befriendTarget = target;
@@ -252,16 +270,27 @@ export class Game {
     this.befriendProgress = 0;
     this.befriendTarget = null;
 
-    // 3. Riding prompts.
+    // 3. Riding / flight prompts.
     if (this.mounted) {
-      this.hud.showPrompt(`Riding ${this.mounted.species.name} — Press R to dismount`, null);
+      if (this.flight) {
+        const airborne = this.flight.state !== 'grounded';
+        this.hud.showPrompt(
+          airborne
+            ? `Flying ${this.mounted.species.name} — Space/Shift ascend/descend · R — land first`
+            : `Riding ${this.mounted.species.name} — Space to take off · R to dismount`,
+          null,
+        );
+      } else {
+        this.hud.showPrompt(`Riding ${this.mounted.species.name} — Press R to dismount`, null);
+      }
       return;
     }
     const rideable = this.party
       .list()
-      .find((m) => m.species.capabilities.ride && m.position.distanceTo(this.player.position) < 5);
+      .find((m) => this.isMountable(m) && m.position.distanceTo(this.player.position) < 5);
     if (rideable) {
-      this.hud.showPrompt(`Press R — Ride ${rideable.species.name}`, null);
+      const verb = rideable.species.flightProfile ? 'Ride/Fly' : 'Ride';
+      this.hud.showPrompt(`Press R — ${verb} ${rideable.species.name}`, null);
       return;
     }
 
@@ -298,23 +327,53 @@ export class Game {
     }
   }
 
-  /** Mount the nearest rideable party member. */
+  /** Creatures that can be mounted: ground riding or aerial mounts. */
+  private isMountable(m: Creature): boolean {
+    return (
+      (m.species.capabilities.ride || m.species.capabilities.flight) &&
+      (m.species.capabilities.flight ? m.species.flightProfile !== undefined : true)
+    );
+  }
+
+  /** Mount the nearest mountable party member. */
   private tryMount(): void {
     const rideable = this.party
       .list()
-      .find((m) => m.species.capabilities.ride && m.position.distanceTo(this.player.position) < 5);
+      .find((m) => this.isMountable(m) && m.position.distanceTo(this.player.position) < 5);
     if (!rideable) return;
     this.mounted = rideable;
     this.explorer.root.visible = false;
     this.player.velocity.x = 0;
     this.player.velocity.y = 0;
     this.player.velocity.z = 0;
-    this.hud.toast(`Riding ${rideable.species.name}. Hold Shift to gallop!`);
+
+    const profile = rideable.species.flightProfile;
+    rideable.flightPosed = profile !== undefined;
+    if (profile) {
+      this.flight = new FlightController(
+        profile,
+        (x, z) => this.terrain.height(x, z),
+        rideable.position.x,
+        rideable.position.z,
+        (x, z, altitude) => (altitude < 8 ? this.boulder.resolve(x, z) : { x, z }),
+      );
+      this.flight.heading = rideable.heading;
+      this.lastFlightState = 'grounded';
+      this.hud.toast(`Riding ${rideable.species.name}! Press Space to take off.`);
+    } else {
+      this.hud.toast(`Riding ${rideable.species.name}. Hold Shift to gallop!`);
+    }
+    this.hud.setParty(this.party.info());
   }
 
   private dismount(): void {
     const m = this.mounted;
     if (!m) return;
+    // Flying mounts must land before the rider can step off.
+    if (this.flight && this.flight.state !== 'grounded') {
+      this.hud.toast('Land before dismounting — hold Shift to descend.');
+      return;
+    }
     // Step off to the left of the mount.
     const side = m.heading + Math.PI / 2;
     this.player.position.x = m.position.x + Math.cos(side) * 1.9;
@@ -322,15 +381,16 @@ export class Game {
     this.player.position.y = this.terrain.height(this.player.position.x, this.player.position.z) + 0.05;
     this.player.facing = m.heading;
     this.mounted = null;
+    m.flightPosed = false;
+    this.flight = null;
+    this.lastFlightState = null;
     this.explorer.root.visible = true;
     this.hud.toast('Dismounted.');
+    this.hud.setParty(this.party.info());
   }
 
-  /** Player movement while riding: drive the mount with the camera-relative input. */
-  private updateMounted(dt: number): void {
-    const m = this.mounted;
-    if (!m) return;
-
+  /** Camera-relative movement direction from WASD (unit vector or zero). */
+  private moveDir(): { dirX: number; dirZ: number } {
     let fwd = 0;
     let strafe = 0;
     if (this.input.isDown('KeyW') || this.input.isDown('ArrowUp')) fwd += 1;
@@ -339,18 +399,51 @@ export class Game {
     if (this.input.isDown('KeyA') || this.input.isDown('ArrowLeft')) strafe -= 1;
 
     const mag = Math.hypot(fwd, strafe);
-    let dirX = 0;
-    let dirZ = 0;
-    if (mag > 1e-4) {
-      fwd /= mag;
-      strafe /= mag;
-      const yaw = this.rig.movementYaw();
-      const sin = Math.sin(yaw);
-      const cos = Math.cos(yaw);
-      dirX = -sin * fwd + cos * strafe;
-      dirZ = -cos * fwd - sin * strafe;
+    if (mag < 1e-4) return { dirX: 0, dirZ: 0 };
+    fwd /= mag;
+    strafe /= mag;
+    const yaw = this.rig.movementYaw();
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    return {
+      dirX: -sin * fwd + cos * strafe,
+      dirZ: -cos * fwd - sin * strafe,
+    };
+  }
+
+  /** Player movement while mounted: ground riding or aerial flight. */
+  private updateMounted(dt: number): void {
+    const m = this.mounted;
+    if (!m) return;
+
+    const { dirX, dirZ } = this.moveDir();
+
+    if (this.flight) {
+      // Aerial mount: the FlightController owns movement in all states.
+      const snap = this.flight.update(dt, {
+        dirX,
+        dirZ,
+        ascend: this.input.isDown('Space'),
+        descend: this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight'),
+      });
+      m.poseFlight(dt, snap);
+      this.player.position.x = snap.x;
+      this.player.position.y = snap.y + 1.05;
+      this.player.position.z = snap.z;
+      this.player.facing = snap.heading;
+
+      // Feedback on meaningful flight-state changes.
+      if (snap.state !== this.lastFlightState) {
+        const prev = this.lastFlightState;
+        this.lastFlightState = snap.state;
+        if (snap.state === 'takeoff') this.hud.toast('Takeoff!');
+        else if (snap.state === 'landing') this.hud.toast('Landing…');
+        else if (snap.state === 'grounded' && prev === 'landing') this.hud.toast('Landed safely.');
+      }
+      return;
     }
 
+    // Ground mount.
     const sprint = this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight');
     const speed = m.species.runSpeed * (sprint ? 3.4 : 2.2);
     m.ride(dt, dirX, dirZ, speed);
@@ -373,6 +466,8 @@ export class Game {
   private trySmash(): void {
     if (this.boulder.smashed) return;
     if (this.boulder.distTo(this.player.position.x, this.player.position.z) > 11) return;
+    const agl = this.player.position.y - this.terrain.height(this.player.position.x, this.player.position.z);
+    if (agl > 8) return;
     const smasher = this.party.list().find((m) => m.species.capabilities.smash);
     if (!smasher) {
       this.hud.toast('No creature in your party can smash boulders.');

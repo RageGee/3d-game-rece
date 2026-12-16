@@ -119,7 +119,16 @@ export class Hud {
   }
 
   /** Party panel contents. */
-  setParty(members: Array<{ name: string; color: number; active: boolean; canRide: boolean; canSmash: boolean }>): void {
+  setParty(
+    members: Array<{
+      name: string;
+      color: number;
+      active: boolean;
+      canRide: boolean;
+      canSmash: boolean;
+      canFly: boolean;
+    }>,
+  ): void {
     if (members.length === 0) {
       this.party.innerHTML = '<b>Party</b><br><span style="opacity:0.65">No creatures yet.<br>Approach one and hold <b>E</b>.</span>';
       return;
@@ -127,7 +136,9 @@ export class Hud {
     const rows = members
       .map((m, i) => {
         const hex = m.color.toString(16).padStart(6, '0');
-        const tags = [m.canRide ? 'Ride' : '', m.canSmash ? 'Smash' : ''].filter(Boolean).join(' · ');
+        const tags = [m.canRide ? 'Ride' : '', m.canFly ? 'Fly' : '', m.canSmash ? 'Smash' : '']
+          .filter(Boolean)
+          .join(' · ');
         return (
           `<div style="opacity:${m.active ? 1 : 0.72};margin:3px 0;">` +
           `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#${hex};margin-right:7px;"></span>` +
@@ -141,7 +152,18 @@ export class Hud {
   }
 
   /** Update the status readout (call every frame). */
-  update(dt: number, info: { x: number; y: number; z: number; biome: string; chunks: number; timeOfDay: number }): void {
+  update(
+    dt: number,
+    info: {
+      x: number;
+      y: number;
+      z: number;
+      biome: string;
+      chunks: number;
+      timeOfDay: number;
+      mode?: string;
+    },
+  ): void {
     this.frames++;
     this.fpsTime += dt;
     if (this.fpsTime >= 0.5) {
@@ -155,9 +177,11 @@ export class Hud {
     }
     const h = Math.floor(info.timeOfDay);
     const m = Math.floor((info.timeOfDay - h) * 60);
+    const modeLine = info.mode ? `<br><b>${info.mode}</b>` : '';
     this.status.innerHTML =
       `<b>Whispering Vale</b> &nbsp; ${this.fps} fps<br>` +
       `x ${info.x.toFixed(0)} &nbsp; y ${info.y.toFixed(0)} &nbsp; z ${info.z.toFixed(0)}<br>` +
-      `${info.biome} &nbsp;·&nbsp; ${info.chunks} chunks &nbsp;·&nbsp; ${h}:${m.toString().padStart(2, '0')}`;
+      `${info.biome} &nbsp;·&nbsp; ${info.chunks} chunks &nbsp;·&nbsp; ${h}:${m.toString().padStart(2, '0')}` +
+      modeLine;
   }
 }

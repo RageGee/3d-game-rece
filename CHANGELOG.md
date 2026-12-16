@@ -5,6 +5,21 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 Note: the 0.x version numbers track releases; "Phase" numbers track the
 roadmap in `docs/ROADMAP.md` — they are different scales.
 
+## [0.6.0] — 2026-12-16 — Creature-powered flight (Phase 6)
+### Added
+- **Aerial traversal**: recruit a Gustwing, mount with R, take off with Space.
+  Full 3D flight with camera-relative steering, momentum, climb/dive
+  (Space/Shift), terrain clearance, absolute ceiling, and a stall-based
+  flight limitation (no stamina system — physics limits instead).
+- Reusable `FlightController` (`src/player/flight.ts`): species-agnostic state
+  machine (grounded → takeoff → ascending → cruising → descending → landing)
+  driven by per-species `FlightProfile`s; future flying creatures only need a
+  profile + the `flight` capability flag. Non-flyers cannot fly.
+- Flight HUD status (state + metres above ground), takeoff/landing toasts,
+  land-before-dismount rule, altitude-gated interaction prompts.
+- 22 flight tests (state transitions, movement constraints, landing safety,
+  species capability gating) — 84 total across 11 suites.
+
 ## [0.5.0] — 2026-12-16 — Phase 5 verification & stabilization
 ### Fixed
 - Party-full "hold E" flow re-toasted every 1.1 s — now a static prompt.

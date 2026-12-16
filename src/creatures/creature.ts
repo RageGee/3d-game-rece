@@ -20,6 +20,8 @@ export class Creature {
   position: THREE.Vector3;
   /** Whether this creature has joined the player's party. */
   recruited = false;
+  /** True while a FlightController drives this creature's pose each frame. */
+  flightPosed = false;
 
   private stateTime = 0;
   private readonly target = new THREE.Vector3();
@@ -72,6 +74,8 @@ export class Creature {
     pz: number,
     followTarget: { x: number; z: number } | null,
   ): void {
+    // A flying mount's pose comes entirely from the FlightController (poseFlight).
+    if (this.flightPosed) return;
     const sp = this.species;
     let moveSpeed = 0;
 
@@ -183,6 +187,24 @@ export class Creature {
     this.model.update(dt, this.anim);
     this.model.root.position.copy(this.position);
     this.model.root.rotation.y = this.heading;
+  }
+
+  /**
+   * Flight pose: the FlightController owns movement; this applies its
+   * snapshot to the model with bank/pitch tilt and wing-flap animation.
+   */
+  poseFlight(dt: number, snap: { x: number; y: number; z: number; heading: number; speed: number; climb: number; pitch: number; roll: number }): void {
+    this.position.set(snap.x, snap.y, snap.z);
+    this.heading = snap.heading;
+
+    // Flap harder with speed; glide animates gently.
+    const targetBlend = Math.min(1, snap.speed / Math.max(1, this.species.speed * 3));
+    this.anim.speed += (targetBlend - this.anim.speed) * Math.min(1, dt * 5);
+    this.anim.phase += dt * (1.8 + this.anim.speed * 3.2);
+    this.model.update(dt, this.anim);
+
+    this.model.root.position.copy(this.position);
+    this.model.root.rotation.set(snap.pitch, snap.heading, snap.roll);
   }
 
   dispose(): void {

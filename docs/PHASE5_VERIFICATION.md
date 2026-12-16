@@ -70,3 +70,7 @@ Test-design defects found and fixed while writing verification tests (not produc
 ## 7. Milestone status after Gate 1
 
 **Phase 5 (Persistence & game loop): VERIFIED (core).** The complete Part 8.1 minimum playable checklist passes code-level verification, with rendering validated manually in the live preview. No serious defects remain — proceeding to Gate 2 (Phase 6: creature-powered flight).
+
+*Postscript: Gate 2 added the creature-powered flight system afterwards (22 flight
+tests; 84 tests / 11 suites total as of 2026-12-16). The numbers above record the
+Gate 1 snapshot.*

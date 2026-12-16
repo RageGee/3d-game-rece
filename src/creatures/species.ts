@@ -7,6 +7,7 @@
  * organisation of PokeAPI's schema, but 100% original content and IP.
  */
 import type { BiomeSample } from '../world/terrain';
+import type { FlightProfile } from '../player/flight';
 
 export type BiomeName = BiomeSample['name'];
 export type Archetype = 'mossling' | 'gustwing' | 'stoneling' | 'brookskip';
@@ -21,6 +22,8 @@ export interface CreatureCapabilities {
   swim: boolean;
   /** Future: gliding traversal. */
   glide: boolean;
+  /** Can be flown as an aerial mount (requires a flightProfile). */
+  flight: boolean;
 }
 
 export interface SpeciesDef {
@@ -41,6 +44,12 @@ export interface SpeciesDef {
   habitats: BiomeName[];
   behaviour: Behaviour;
   capabilities: CreatureCapabilities;
+  /**
+   * Aerial traversal characteristics. Present if and only if the species can
+   * be flown — future flying creatures plug in their own profile here and the
+   * shared FlightController handles the rest.
+   */
+  flightProfile?: FlightProfile;
   description: string;
 }
 
@@ -58,7 +67,7 @@ export const SPECIES: SpeciesDef[] = [
     detectRadius: 14,
     habitats: ['forest', 'grass'],
     behaviour: 'shy',
-    capabilities: { ride: false, smash: false, swim: false, glide: false },
+    capabilities: { ride: false, smash: false, swim: false, glide: false, flight: false },
     description: 'A mossy ball of forest curiosity. Bolts when startled, but its leaf-wiggle gives away its mood.',
   },
   {
@@ -74,8 +83,19 @@ export const SPECIES: SpeciesDef[] = [
     detectRadius: 22,
     habitats: ['shore', 'grass', 'rock'],
     behaviour: 'curious',
-    capabilities: { ride: false, smash: false, swim: false, glide: true },
-    description: 'A river-valley glider that rides the thermals. Bold enough to investigate anything that moves.',
+    capabilities: { ride: false, smash: false, swim: false, glide: true, flight: true },
+    flightProfile: {
+      cruiseSpeed: 26,
+      maxSpeed: 38,
+      climbRate: 11,
+      descendRate: 17,
+      takeoffClimb: 9,
+      turnRate: 2.4,
+      accel: 15,
+      ceiling: 120,
+      stallSpeed: 7,
+    },
+    description: 'A river-valley glider that rides the thermals. Bold enough to investigate anything that moves — and strong enough to carry a rider into the sky.',
   },
   {
     id: 'stoneling',
@@ -90,7 +110,7 @@ export const SPECIES: SpeciesDef[] = [
     detectRadius: 11,
     habitats: ['rock', 'snow', 'grass'],
     behaviour: 'neutral',
-    capabilities: { ride: true, smash: true, swim: false, glide: false },
+    capabilities: { ride: true, smash: true, swim: false, glide: false, flight: false },
     description: 'A steady four-legged boulder with stone plates. Strong enough to carry a rider and crack fallen rocks.',
   },
   {
@@ -106,7 +126,7 @@ export const SPECIES: SpeciesDef[] = [
     detectRadius: 16,
     habitats: ['shore', 'water', 'grass'],
     behaviour: 'playful',
-    capabilities: { ride: false, smash: false, swim: true, glide: false },
+    capabilities: { ride: false, smash: false, swim: true, glide: false, flight: false },
     description: 'A spring-legged river hopper. Dances at the water line and loves company.',
   },
 ];

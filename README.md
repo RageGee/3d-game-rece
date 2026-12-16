@@ -27,7 +27,7 @@ deterministic world.
 ### Other commands
 
 ```bash
-npm test           # unit tests (10 suites: rng, noise, terrain, vegetation, species, creature, party, spawner, obstacle, save)
+npm test           # unit tests (11 suites: rng, noise, terrain, vegetation, species, creature, party, spawner, obstacle, save, flight)
 npm run build      # type check + production build into dist/
 npm run preview    # serve the production build locally
 ```
@@ -37,8 +37,8 @@ npm run preview    # serve the production build locally
 | Input | Action |
 |---|---|
 | **W A S D** / arrows | Move |
-| **Shift** | Sprint (gallop while riding) |
-| **Space** | Jump (swim up in water) |
+| **Shift** | Sprint (gallop while riding; descend / dive in flight) |
+| **Space** | Jump (swim up in water; take off while riding a flying mount) |
 | **Mouse** | Look around (click the canvas to capture the cursor) |
 | **Mouse wheel** | Zoom camera |
 | **E** (hold) | Befriend a nearby creature |
@@ -64,6 +64,10 @@ npm run preview    # serve the production build locally
   followers trail behind you, **1-4** selects the active companion.
 * **Creature-powered exploration**: press **R** to ride a Stoneling (faster
   travel), press **F** near the boulder gate to smash the blocked shortcut.
+* **Creature-powered flight**: recruit a **Gustwing**, press **R** to mount,
+  **Space** to take off, then fly freely in 3D — **Space/Shift** to climb and
+  dive, camera-relative steering, terrain clearance and safe landings
+  (physics-limited: climb rate, ceiling, stall — no stamina).
 * **Save/load**: autosaves to your browser (localStorage); **K** saves, **N**
   on the title screen starts a fresh world. `?seed=word` loads a chosen world.
 * Instanced vegetation: pines and broadleaf trees, rocks and grass, placed
@@ -92,7 +96,7 @@ Design principles (deterministic world, data-driven creatures, offline-first)
 are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 The Phase 0 capability/licensing audit is in [docs/PHASE0_AUDIT.md](docs/PHASE0_AUDIT.md).
 
-**Verified:** type check, unit tests (**62 passing** across 10 suites), production build, dev server.
+**Verified:** type check, unit tests (**84 passing** across 11 suites), production build, dev server.
 **Unverified (no headless WebGL here):** in-browser rendering is verified
 manually via the live preview. See [docs/PHASE5_VERIFICATION.md](docs/PHASE5_VERIFICATION.md)
 for the full verification report.

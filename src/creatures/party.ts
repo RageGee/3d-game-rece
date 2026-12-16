@@ -14,6 +14,7 @@ export interface PartyMemberInfo {
   active: boolean;
   canRide: boolean;
   canSmash: boolean;
+  canFly: boolean;
 }
 
 export class Party {
@@ -83,6 +84,7 @@ export class Party {
       active: i === this.activeIndex,
       canRide: m.species.capabilities.ride,
       canSmash: m.species.capabilities.smash,
+      canFly: m.species.capabilities.flight && m.species.flightProfile !== undefined,
     }));
   }
 
