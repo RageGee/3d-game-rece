@@ -6,6 +6,11 @@ export class Hud {
   private readonly status: HTMLElement;
   private readonly title: HTMLElement;
   private readonly help: HTMLElement;
+  private readonly prompt: HTMLElement;
+  private readonly promptBar: HTMLElement;
+  private readonly party: HTMLElement;
+  private readonly toastEl: HTMLElement;
+  private toastTimer = 0;
   private frames = 0;
   private fpsTime = 0;
   private fps = 0;
@@ -22,13 +27,38 @@ export class Hud {
       'padding:8px 12px;border-radius:10px;font-size:12px;line-height:1.6;letter-spacing:0.3px;';
     this.root.appendChild(this.status);
 
+    this.party = document.createElement('div');
+    this.party.style.cssText =
+      'position:absolute;top:12px;right:14px;background:rgba(10,22,30,0.55);' +
+      'padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.9;min-width:150px;';
+    this.root.appendChild(this.party);
+
+    this.prompt = document.createElement('div');
+    this.prompt.style.cssText =
+      'position:absolute;bottom:120px;left:50%;transform:translateX(-50%);display:none;' +
+      'background:rgba(16,32,26,0.82);padding:12px 22px;border-radius:12px;font-size:15px;' +
+      'letter-spacing:0.4px;text-align:center;min-width:260px;';
+    this.prompt.innerHTML = `<div class="prompt-text"></div>
+      <div style="height:6px;background:rgba(255,255,255,0.18);border-radius:4px;margin-top:9px;overflow:hidden;">
+        <div class="prompt-bar" style="height:100%;width:0%;background:#8fd17a;border-radius:4px;transition:width 80ms linear;"></div>
+      </div>`;
+    this.root.appendChild(this.prompt);
+    this.promptBar = this.prompt.querySelector('.prompt-bar') as HTMLElement;
+
+    this.toastEl = document.createElement('div');
+    this.toastEl.style.cssText =
+      'position:absolute;top:22%;left:50%;transform:translateX(-50%);display:none;' +
+      'background:rgba(20,40,32,0.88);padding:12px 26px;border-radius:12px;font-size:16px;' +
+      'letter-spacing:0.5px;';
+    this.root.appendChild(this.toastEl);
+
     this.help = document.createElement('div');
     this.help.style.cssText =
       'position:absolute;bottom:16px;left:50%;transform:translateX(-50%);' +
       'background:rgba(10,22,30,0.55);padding:10px 18px;border-radius:12px;' +
       'font-size:13px;letter-spacing:0.3px;white-space:nowrap;';
     this.help.innerHTML =
-      '<b>WASD</b> move &nbsp;·&nbsp; <b>Shift</b> sprint &nbsp;·&nbsp; <b>Space</b> jump/swim up &nbsp;·&nbsp; <b>Mouse</b> look &nbsp;·&nbsp; <b>Wheel</b> zoom &nbsp;·&nbsp; <b>H</b> hide help';
+      '<b>WASD</b> move &nbsp;·&nbsp; <b>Shift</b> sprint &nbsp;·&nbsp; <b>Space</b> jump &nbsp;·&nbsp; <b>Mouse</b> look &nbsp;·&nbsp; <b>Wheel</b> zoom &nbsp;·&nbsp; <b>E</b> befriend &nbsp;·&nbsp; <b>R</b> ride &nbsp;·&nbsp; <b>F</b> ability &nbsp;·&nbsp; <b>1-4</b> select &nbsp;·&nbsp; <b>H</b> help';
     this.root.appendChild(this.help);
 
     this.title = document.createElement('div');
@@ -68,6 +98,48 @@ export class Hud {
     this.help.style.display = this.help.style.display === 'none' ? '' : 'none';
   }
 
+  /** Show an interaction prompt. progress 0..1 draws the hold bar. */
+  showPrompt(text: string, progress: number | null): void {
+    this.prompt.style.display = 'block';
+    const t = this.prompt.querySelector('.prompt-text') as HTMLElement;
+    t.textContent = text;
+    this.promptBar.style.width = `${Math.round((progress ?? 0) * 100)}%`;
+    this.promptBar.parentElement!.style.visibility = progress === null ? 'hidden' : 'visible';
+  }
+
+  hidePrompt(): void {
+    this.prompt.style.display = 'none';
+  }
+
+  /** Brief floating message. */
+  toast(text: string): void {
+    this.toastEl.textContent = text;
+    this.toastEl.style.display = 'block';
+    this.toastTimer = 2.6;
+  }
+
+  /** Party panel contents. */
+  setParty(members: Array<{ name: string; color: number; active: boolean; canRide: boolean; canSmash: boolean }>): void {
+    if (members.length === 0) {
+      this.party.innerHTML = '<b>Party</b><br><span style="opacity:0.65">No creatures yet.<br>Approach one and hold <b>E</b>.</span>';
+      return;
+    }
+    const rows = members
+      .map((m, i) => {
+        const hex = m.color.toString(16).padStart(6, '0');
+        const tags = [m.canRide ? 'Ride' : '', m.canSmash ? 'Smash' : ''].filter(Boolean).join(' · ');
+        return (
+          `<div style="opacity:${m.active ? 1 : 0.72};margin:3px 0;">` +
+          `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#${hex};margin-right:7px;"></span>` +
+          `<b>${m.active ? '★ ' : `${i + 1} `}</b>${m.name}` +
+          (tags ? ` <span style="opacity:0.6">(${tags})</span>` : '') +
+          `</div>`
+        );
+      })
+      .join('');
+    this.party.innerHTML = '<b>Party</b><br>' + rows;
+  }
+
   /** Update the status readout (call every frame). */
   update(dt: number, info: { x: number; y: number; z: number; biome: string; chunks: number; timeOfDay: number }): void {
     this.frames++;
@@ -76,6 +148,10 @@ export class Hud {
       this.fps = Math.round(this.frames / this.fpsTime);
       this.frames = 0;
       this.fpsTime = 0;
+    }
+    if (this.toastTimer > 0) {
+      this.toastTimer -= dt;
+      if (this.toastTimer <= 0) this.toastEl.style.display = 'none';
     }
     const h = Math.floor(info.timeOfDay);
     const m = Math.floor((info.timeOfDay - h) * 60);

@@ -13,6 +13,9 @@ import { Sky } from '../render/sky';
 import { Water } from '../render/water';
 import { Hud } from '../ui/hud';
 import { seedFromString } from './rng';
+import { CreatureSpawner } from '../creatures/spawner';
+import { Party } from '../creatures/party';
+import type { Creature } from '../creatures/creature';
 
 export interface GameOptions {
   seedText?: string;
@@ -32,6 +35,10 @@ export class Game {
   private readonly sky: Sky;
   private readonly water: Water;
   private readonly hud: Hud;
+  private readonly spawner: CreatureSpawner;
+  private readonly party = new Party();
+  private befriendProgress = 0;
+  private befriendTarget: Creature | null = null;
   private readonly clock = new THREE.Clock();
   private elapsed = 0;
   private disposed = false;
@@ -68,6 +75,8 @@ export class Game {
     this.sky = new Sky(this.scene);
     this.water = new Water(this.scene);
     this.hud = new Hud(container);
+    this.spawner = new CreatureSpawner(this.scene, this.terrain, seed);
+    this.hud.setParty([]);
 
     // Start the camera behind the player.
     this.rig.yaw = Math.PI * 1.15;
@@ -102,6 +111,14 @@ export class Game {
     this.explorer.update(dt, this.player);
     this.chunks.update(this.player.position.x, this.player.position.z);
     this.vegetation.update(this.player.position.x, this.player.position.z);
+
+    // Creatures & party.
+    const px = this.player.position.x;
+    const pz = this.player.position.z;
+    this.spawner.update(dt, px, pz, { x: px, z: pz });
+    this.party.update(dt, px, pz, this.player.facing, null);
+    this.updateInteraction(dt);
+    this.updatePartySelection();
     this.water.update(dt, this.player.position.x, this.player.position.z);
     this.sky.follow(this.player.position.x, this.player.position.y, this.player.position.z);
 
@@ -120,6 +137,77 @@ export class Game {
     this.renderer.render(this.scene, this.camera);
   };
 
+  /** Nearest wild creature within interaction range. */
+  private nearestWild(maxDist: number): Creature | null {
+    let best: Creature | null = null;
+    let bestD = maxDist;
+    for (const c of this.spawner.creatures) {
+      if (c.recruited) continue;
+      const d = Math.hypot(
+        c.position.x - this.player.position.x,
+        c.position.z - this.player.position.z,
+      );
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  /** Hold-E befriending with a progress bar. */
+  private updateInteraction(dt: number): void {
+    const target = this.nearestWild(3.4);
+    if (!target) {
+      this.befriendProgress = 0;
+      this.befriendTarget = null;
+      this.hud.hidePrompt();
+      return;
+    }
+
+    if (target !== this.befriendTarget) {
+      this.befriendTarget = target;
+      this.befriendProgress = 0;
+    }
+
+    const holding = this.input.isDown('KeyE');
+    if (holding) {
+      this.befriendProgress = Math.min(1, this.befriendProgress + dt / 1.1);
+      if (this.befriendProgress >= 1) {
+        this.befriendProgress = 0;
+        if (this.party.full) {
+          this.hud.toast('Party is full — four companions max.');
+        } else {
+          this.spawner.remove(target);
+          this.party.add(target);
+          this.hud.toast(`${target.species.name} joined your party!`);
+          this.hud.setParty(this.party.info());
+        }
+        this.hud.hidePrompt();
+        return;
+      }
+    } else {
+      this.befriendProgress = Math.max(0, this.befriendProgress - dt * 1.6);
+    }
+
+    this.hud.showPrompt(
+      `Hold E — Befriend ${target.species.name}`,
+      holding ? this.befriendProgress : null,
+    );
+  }
+
+  /** Keys 1-4 select the active party member. */
+  private updatePartySelection(): void {
+    for (let i = 0; i < 4; i++) {
+      if (this.input.isDown(`Digit${i + 1}`)) {
+        if (i < this.party.size) {
+          this.party.select(i);
+          this.hud.setParty(this.party.info());
+        }
+      }
+    }
+  }
+
   private readonly onResize = (): void => {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
@@ -132,6 +220,8 @@ export class Game {
     this.input.dispose();
     this.chunks.dispose();
     this.vegetation.dispose();
+    this.spawner.dispose();
+    this.party.dispose();
     this.renderer.dispose();
     window.removeEventListener('resize', this.onResize);
   }
