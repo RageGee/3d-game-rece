@@ -8,7 +8,7 @@
  *
  * Usage: npm run pages:build   (builds first, then runs this)
  */
-import { cpSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,6 +29,15 @@ for (const entry of readdirSync(dist)) {
   if (entry.endsWith('.map')) continue; // sourcemaps are not deployed
   cpSync(join(dist, entry), join(docs, entry), { recursive: true });
 }
+
+// Strip sourcemaps that rode along inside copied directories (e.g. assets/).
+(function stripMaps(dir) {
+  for (const entry of readdirSync(dir)) {
+    const p = join(dir, entry);
+    if (statSync(p).isDirectory()) stripMaps(p);
+    else if (entry.endsWith('.map')) unlinkSync(p);
+  }
+})(docs);
 
 // Tell GitHub Pages to skip Jekyll processing (Vite output needs none).
 writeFileSync(join(docs, '.nojekyll'), '');

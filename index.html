@@ -30,6 +30,16 @@
   </head>
   <body>
     <div id="app"></div>
+    <script>
+      // GitHub Pages serves this folder statically and cannot run the
+      // TypeScript dev entry below — send visitors to the built game staged
+      // in docs/ (see README, `npm run pages:build`). The guard keeps this
+      // inert for the Vite dev server and for `vite preview`, and also when
+      // the built site is served from inside docs/ directly.
+      if (/(^|\.)github\.io$/.test(location.hostname) && !location.pathname.includes('/docs/')) {
+        location.replace('./docs/' + location.search + location.hash);
+      }
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
