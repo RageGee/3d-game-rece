@@ -37,11 +37,17 @@ npm run preview    # serve the production build locally
 | Input | Action |
 |---|---|
 | **W A S D** / arrows | Move |
-| **Shift** | Sprint |
+| **Shift** | Sprint (gallop while riding) |
 | **Space** | Jump (swim up in water) |
 | **Mouse** | Look around (click the canvas to capture the cursor) |
 | **Mouse wheel** | Zoom camera |
+| **E** (hold) | Befriend a nearby creature |
+| **R** | Ride / dismount a rideable companion |
+| **F** | Use a companion's ability (e.g. smash the boulder gate) |
+| **1 – 4** | Select the active party member |
+| **K** | Save progress |
 | **H** | Toggle the help bar |
+| **N** | Fresh world (on the title screen) |
 | **Esc** | Release the cursor |
 
 ## What's in the game today
