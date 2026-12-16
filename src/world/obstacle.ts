@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { Terrain } from './terrain';
+import type { AbilityKind } from '../creatures/abilities';
 
 const COLLISION_RADIUS = 6.2;
 
@@ -17,6 +18,8 @@ interface RockPart {
 
 export class BoulderGate {
   readonly center: { x: number; z: number };
+  /** Which ability kinds can solve this gate (capability-based, never species). */
+  readonly solvableBy: readonly AbilityKind[] = ['smash'];
   smashed = false;
   private readonly rocks: RockPart[] = [];
   private readonly group = new THREE.Group();

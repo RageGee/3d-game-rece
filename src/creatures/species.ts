@@ -18,6 +18,8 @@ export interface CreatureCapabilities {
   ride: boolean;
   /** Can break boulder obstacles. */
   smash: boolean;
+  /** Can clear vegetation obstacles (vines, brambles). */
+  cut: boolean;
   /** Swims fast in water. */
   swim: boolean;
   /** Future: gliding traversal. */
@@ -67,8 +69,8 @@ export const SPECIES: SpeciesDef[] = [
     detectRadius: 14,
     habitats: ['forest', 'grass'],
     behaviour: 'shy',
-    capabilities: { ride: false, smash: false, swim: false, glide: false, flight: false },
-    description: 'A mossy ball of forest curiosity. Bolts when startled, but its leaf-wiggle gives away its mood.',
+    capabilities: { ride: false, smash: false, cut: true, swim: false, glide: false, flight: false },
+    description: 'A mossy ball of forest curiosity. Bolts when startled, but its razor leaf-blades make it the only creature that can cut through vine thickets.',
   },
   {
     id: 'gustwing',
@@ -83,7 +85,7 @@ export const SPECIES: SpeciesDef[] = [
     detectRadius: 22,
     habitats: ['shore', 'grass', 'rock'],
     behaviour: 'curious',
-    capabilities: { ride: false, smash: false, swim: false, glide: true, flight: true },
+    capabilities: { ride: false, smash: false, cut: false, swim: false, glide: true, flight: true },
     flightProfile: {
       cruiseSpeed: 26,
       maxSpeed: 38,
@@ -110,7 +112,7 @@ export const SPECIES: SpeciesDef[] = [
     detectRadius: 11,
     habitats: ['rock', 'snow', 'grass'],
     behaviour: 'neutral',
-    capabilities: { ride: true, smash: true, swim: false, glide: false, flight: false },
+    capabilities: { ride: true, smash: true, cut: false, swim: false, glide: false, flight: false },
     description: 'A steady four-legged boulder with stone plates. Strong enough to carry a rider and crack fallen rocks.',
   },
   {
@@ -126,7 +128,7 @@ export const SPECIES: SpeciesDef[] = [
     detectRadius: 16,
     habitats: ['shore', 'water', 'grass'],
     behaviour: 'playful',
-    capabilities: { ride: false, smash: false, swim: true, glide: false, flight: false },
+    capabilities: { ride: false, smash: false, cut: false, swim: true, glide: false, flight: false },
     description: 'A spring-legged river hopper. Dances at the water line and loves company.',
   },
 ];

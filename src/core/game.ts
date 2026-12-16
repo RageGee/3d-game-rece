@@ -16,9 +16,13 @@ import { seedFromString, mulberry32, hash2dInt } from './rng';
 import { CreatureSpawner } from '../creatures/spawner';
 import { Party } from '../creatures/party';
 import { Creature } from '../creatures/creature';
-import { speciesById } from '../creatures/species';
+import { SPECIES, speciesById } from '../creatures/species';
+import { DiscoveryState } from '../creatures/discovery';
 import { BoulderGate } from '../world/obstacle';
+import { VineThicket } from '../world/vinegate';
+import { solveKind, describeKind, type AbilityKind } from '../creatures/abilities';
 import { FlightController, type FlightState } from '../player/flight';
+import { JournalPanel } from '../ui/journal';
 import { writeSave, type SaveData } from '../save/storage';
 
 export interface GameOptions {
@@ -44,12 +48,16 @@ export class Game {
   private readonly spawner: CreatureSpawner;
   private readonly party = new Party();
   private readonly boulder: BoulderGate;
+  private readonly vine: VineThicket;
   readonly seedText: string;
   readonly seed: number;
   private mounted: Creature | null = null;
   private flight: FlightController | null = null;
   private lastFlightState: FlightState | null = null;
   private befriendProgress = 0;
+  private discovery: DiscoveryState;
+  private readonly journal: JournalPanel;
+  private discoveryTimer = 0;
   private befriendTarget: Creature | null = null;
   private saveTimer = 0;
   private readonly clock = new THREE.Clock();
@@ -94,8 +102,11 @@ export class Game {
     this.sky = new Sky(this.scene);
     this.water = new Water(this.scene);
     this.hud = new Hud(container);
+    this.discovery = new DiscoveryState(SPECIES.map((s) => s.id));
+    this.journal = new JournalPanel(container, SPECIES);
     this.spawner = new CreatureSpawner(this.scene, this.terrain, seed);
     this.boulder = new BoulderGate(this.scene, this.terrain, spawn.x + 4, spawn.z - 150);
+    this.vine = new VineThicket(this.scene, this.terrain, spawn.x - 140, spawn.z - 60);
     this.hud.setParty([]);
 
     // Start the camera behind the player.
@@ -133,8 +144,8 @@ export class Game {
       this.updateMounted(dt);
     } else {
       this.player.update(dt, this.input, this.rig.movementYaw());
-      // Blocked-shortcut collision (until smashed).
-      const resolved = this.boulder.resolve(this.player.position.x, this.player.position.z);
+      // Environmental gate collision (until cleared).
+      const resolved = this.resolveGates(this.player.position.x, this.player.position.z);
       this.player.position.x = resolved.x;
       this.player.position.z = resolved.z;
     }
@@ -143,8 +154,12 @@ export class Game {
     this.chunks.update(this.player.position.x, this.player.position.z);
     this.vegetation.update(this.player.position.x, this.player.position.z);
     this.boulder.update(dt);
+    this.vine.update(dt);
     if (this.boulder.announceOnce(this.player.position.x, this.player.position.z)) {
       this.hud.toast('A pile of boulders blocks the northern shortcut…');
+    }
+    if (this.vine.announceOnce(this.player.position.x, this.player.position.z)) {
+      this.hud.toast('A wall of thick vines chokes the forest path…');
     }
 
     // Creatures & party.
@@ -156,6 +171,7 @@ export class Game {
       this.updateInteraction(dt);
       this.updatePartySelection();
       this.updateActions();
+      this.scanDiscoveries(dt);
     }
     this.water.update(dt, this.player.position.x, this.player.position.z);
     this.sky.follow(this.player.position.x, this.player.position.y, this.player.position.z, this.timeOfDay);
@@ -222,16 +238,21 @@ export class Game {
     const pz = this.player.position.z;
     const agl = this.player.position.y - this.terrain.height(px, pz);
 
-    // 1. Blocked shortcut (highest priority; ground-level only).
-    if (!this.boulder.smashed && this.boulder.distTo(px, pz) < 9.5 && agl < 8) {
-      const smasher = this.party.list().find((m) => m.species.capabilities.smash);
-      if (smasher) {
-        this.hud.showPrompt(`Press F — ${smasher.species.name} smashes the boulders`, null);
-      } else {
-        this.hud.showPrompt('The boulders are too heavy — a strong creature could smash them', null);
+    // 1. Blocked gates (highest priority; ground-level only).
+    for (const gate of this.gateList()) {
+      if (!gate.solved && gate.distTo(px, pz) < 9.5 && agl < 8) {
+        const solver = this.party
+          .list()
+          .find((m) => solveKind(m.species.capabilities, gate.solvableBy) !== null);
+        if (solver) {
+          const kind = solveKind(solver.species.capabilities, gate.solvableBy)!;
+          this.hud.showPrompt(`Press F — ${solver.species.name} ${describeKind(kind)} the ${gate.label}`, null);
+        } else {
+          this.hud.showPrompt(gate.hint, null);
+        }
+        this.befriendProgress = 0;
+        return;
       }
-      this.befriendProgress = 0;
-      return;
     }
 
     // 2. Befriend a nearby wild creature (hold E; ground-level only).
@@ -256,6 +277,8 @@ export class Game {
           this.befriendProgress = 0;
           this.spawner.remove(target);
           this.party.add(target);
+          this.discovery.recruit(target.species.id);
+          this.refreshJournal();
           this.hud.toast(`${target.species.name} joined your party!`);
           this.hud.setParty(this.party.info());
           this.hud.hidePrompt();
@@ -324,12 +347,75 @@ export class Game {
       }
     }
     if (this.input.consumePress('KeyF')) {
-      this.trySmash();
+      this.tryInteract();
     }
     if (this.input.consumePress('KeyK')) {
       this.saveGame();
       this.hud.toast('Progress saved.');
     }
+    if (this.input.consumePress('KeyJ')) {
+      this.refreshJournal();
+      this.journal.toggle();
+    }
+  }
+
+  /** Throttled sighting scan: wild creatures nearby count as discoveries. */
+  private scanDiscoveries(dt: number): void {
+    this.discoveryTimer += dt;
+    if (this.discoveryTimer < 0.5) return;
+    this.discoveryTimer = 0;
+    const px = this.player.position.x;
+    const pz = this.player.position.z;
+    for (const c of this.spawner.creatures) {
+      const d = Math.hypot(c.position.x - px, c.position.z - pz);
+      if (d < 15 && this.discovery.discover(c.species.id)) {
+        this.refreshJournal();
+        this.hud.toast(`New species discovered: ${c.species.name}! (J — journal)`);
+      }
+    }
+  }
+
+  private refreshJournal(): void {
+    this.journal.render(SPECIES, (id) => this.discovery.statusOf(id), this.discovery.counts());
+  }
+
+  /**
+   * Uniform view over environmental gates (boulders, vines, …). Obstacles
+   * declare ability kinds — never species — so any capable creature solves them.
+   */
+  private gateList(): Array<{
+    label: string;
+    hint: string;
+    solved: boolean;
+    solvableBy: readonly AbilityKind[];
+    distTo: (x: number, z: number) => number;
+    clear: (instant?: boolean) => void;
+  }> {
+    return [
+      {
+        label: 'boulders',
+        hint: 'The boulders are too heavy — a strong creature could smash them',
+        solved: this.boulder.smashed,
+        solvableBy: this.boulder.solvableBy,
+        distTo: (x, z) => this.boulder.distTo(x, z),
+        clear: (i) => this.boulder.smash(i),
+      },
+      {
+        label: 'vines',
+        hint: 'Dense vines block the path — a sharp or strong creature could clear them',
+        solved: this.vine.cleared,
+        solvableBy: this.vine.solvableBy,
+        distTo: (x, z) => this.vine.distTo(x, z),
+        clear: (i) => this.vine.clear(i),
+      },
+    ];
+  }
+
+  /** Sequential circle-collision resolution against every unresolved gate. */
+  private resolveGates(x: number, z: number): { x: number; z: number } {
+    let r = this.boulder.resolve(x, z);
+    r = this.vine.resolve(r.x, r.z);
+    return r;
   }
 
   /** Creatures that can be mounted: ground riding or aerial mounts. */
@@ -360,7 +446,7 @@ export class Game {
         (x, z) => this.terrain.height(x, z),
         rideable.position.x,
         rideable.position.z,
-        (x, z, altitude) => (altitude < 8 ? this.boulder.resolve(x, z) : { x, z }),
+        (x, z, altitude) => (altitude < 8 ? this.resolveGates(x, z) : { x, z }),
       );
       this.flight.heading = rideable.heading;
       this.lastFlightState = 'grounded';
@@ -459,28 +545,35 @@ export class Game {
     this.player.position.z = m.position.z;
     this.player.facing = m.heading;
 
-    // The mount still collides with the boulder gate.
-    const resolved = this.boulder.resolve(m.position.x, m.position.z);
+    // The mount still collides with environmental gates.
+    const resolved = this.resolveGates(m.position.x, m.position.z);
     m.position.x = resolved.x;
     m.position.z = resolved.z;
     this.player.position.x = resolved.x;
     this.player.position.z = resolved.z;
   }
 
-  /** Try to smash the boulder gate with a capable party member. */
-  private trySmash(): void {
-    if (this.boulder.smashed) return;
-    if (this.boulder.distTo(this.player.position.x, this.player.position.z) > 11) return;
-    const agl = this.player.position.y - this.terrain.height(this.player.position.x, this.player.position.z);
+  /** Try to clear the nearest environmental gate with a capable party member. */
+  private tryInteract(): void {
+    const px = this.player.position.x;
+    const pz = this.player.position.z;
+    const agl = this.player.position.y - this.terrain.height(px, pz);
     if (agl > 8) return;
-    const smasher = this.party.list().find((m) => m.species.capabilities.smash);
-    if (!smasher) {
-      this.hud.toast('No creature in your party can smash boulders.');
+    for (const gate of this.gateList()) {
+      if (gate.solved || gate.distTo(px, pz) > 11) continue;
+      const solver = this.party
+        .list()
+        .find((m) => solveKind(m.species.capabilities, gate.solvableBy) !== null);
+      if (!solver) {
+        this.hud.toast(`No creature in your party can clear the ${gate.label}.`);
+        return;
+      }
+      const kind = solveKind(solver.species.capabilities, gate.solvableBy)!;
+      gate.clear();
+      this.hud.toast(`${solver.species.name} ${describeKind(kind)} through! The way is open.`);
+      this.saveGame();
       return;
     }
-    this.boulder.smash();
-    this.hud.toast(`${smasher.species.name} smashed through! The shortcut is open.`);
-    this.saveGame();
   }
 
   /** Build the current save payload. */
@@ -500,8 +593,10 @@ export class Game {
         z: m.position.z,
       })),
       boulderSmashed: this.boulder.smashed,
+      vineCleared: this.vine.cleared,
       playTime: this.elapsed,
       timeOfDay: this.timeOfDay,
+      ...this.discovery.serialize(),
       savedAt: new Date().toISOString(),
     };
   }
@@ -517,6 +612,8 @@ export class Game {
     this.player.facing = data.player.facing;
     this.elapsed = data.playTime;
     this.timeOfDay = typeof data.timeOfDay === 'number' ? data.timeOfDay : 9.5;
+    this.discovery = DiscoveryState.restore(data, SPECIES.map((s) => s.id));
+    this.refreshJournal();
 
     data.party.forEach((entry, i) => {
       try {
@@ -536,6 +633,9 @@ export class Game {
     });
     this.hud.setParty(this.party.info());
 
+    if (data.vineCleared) {
+      this.vine.clear(true);
+    }
     if (data.boulderSmashed) {
       this.boulder.smash(true);
     }
@@ -573,6 +673,8 @@ export class Game {
     this.spawner.dispose();
     this.party.dispose();
     this.boulder.dispose();
+    this.vine.dispose();
+    this.journal.dispose();
     this.renderer.dispose();
     window.removeEventListener('resize', this.onResize);
   }
