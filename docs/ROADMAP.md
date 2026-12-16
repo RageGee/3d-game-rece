@@ -35,9 +35,11 @@ First playable region: **Whispering Vale**. Status markers: ✅ done · 🔨 in 
 - [ ] One additional traversal mode (glide/flight or swimming)
 - [ ] Discovery reward when a creature ability opens new ground
 
-## Phase 5 — Persistence & game loop ✅ (core) / 🔨 (polish)
+## Phase 5 — Persistence & game loop ✅ VERIFIED (core) / 🔨 (polish)
 - [x] Save/load via localStorage (party, position, seed, smashed state)
 - [x] Autosave + manual save (K) + fresh-world reset (N)
+- [x] **Phase 5 verification pass complete** — 62 tests across 10 suites; see
+      `docs/PHASE5_VERIFICATION.md` for the verified/unverified breakdown
 - [ ] Discovery journal, light progression
 - [ ] Polish pass (feel, feedback, performance)
 
@@ -64,4 +66,4 @@ Status of the Part 8.1 minimum playable checklist (updated 2026-12-16):
 11. Creature-powered environmental interaction ✅ (smash the boulder gate)
 12. Save/reload meaningful progress ✅ (localStorage)
 Rendering is verified by a human in the live preview; logic items are covered
-by the automated test suite (40 tests).
+by the automated test suite (62 tests across 10 suites).

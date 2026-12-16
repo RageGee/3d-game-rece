@@ -27,7 +27,7 @@ deterministic world.
 ### Other commands
 
 ```bash
-npm test           # unit tests (rng / noise / terrain / vegetation determinism)
+npm test           # unit tests (10 suites: rng, noise, terrain, vegetation, species, creature, party, spawner, obstacle, save)
 npm run build      # type check + production build into dist/
 npm run preview    # serve the production build locally
 ```
@@ -92,9 +92,10 @@ Design principles (deterministic world, data-driven creatures, offline-first)
 are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 The Phase 0 capability/licensing audit is in [docs/PHASE0_AUDIT.md](docs/PHASE0_AUDIT.md).
 
-**Verified:** type check, unit tests (27 passing), production build, dev server.
+**Verified:** type check, unit tests (**62 passing** across 10 suites), production build, dev server.
 **Unverified (no headless WebGL here):** in-browser rendering is verified
-manually via the live preview.
+manually via the live preview. See [docs/PHASE5_VERIFICATION.md](docs/PHASE5_VERIFICATION.md)
+for the full verification report.
 
 ## Tech stack
 

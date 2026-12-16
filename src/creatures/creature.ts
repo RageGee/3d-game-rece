@@ -13,11 +13,6 @@ import type { Terrain } from '../world/terrain';
 
 export type CreatureState = 'idle' | 'wander' | 'flee' | 'approach' | 'follow';
 
-export interface CreatureSave {
-  speciesId: string;
-  nickname?: string;
-}
-
 export class Creature {
   readonly model: CreatureModel;
   state: CreatureState = 'idle';
@@ -80,17 +75,22 @@ export class Creature {
     const sp = this.species;
     let moveSpeed = 0;
 
-    if (this.recruited && followTarget) {
-      // Follow behind the player.
-      const d = Math.hypot(followTarget.x - this.position.x, followTarget.z - this.position.z);
-      if (d > 3.2) {
-        this.state = 'follow';
-        const ang = Math.atan2(followTarget.x - this.position.x, followTarget.z - this.position.z);
-        this.steerToward(ang, dt);
-        moveSpeed = Math.min(sp.runSpeed, sp.speed * 1.35 + d * 0.25);
-        this.position.x += Math.sin(this.heading) * moveSpeed * dt;
-        this.position.z += Math.cos(this.heading) * moveSpeed * dt;
+    if (this.recruited) {
+      if (followTarget) {
+        // Follow behind the player.
+        const d = Math.hypot(followTarget.x - this.position.x, followTarget.z - this.position.z);
+        if (d > 3.2) {
+          this.state = 'follow';
+          const ang = Math.atan2(followTarget.x - this.position.x, followTarget.z - this.position.z);
+          this.steerToward(ang, dt);
+          moveSpeed = Math.min(sp.runSpeed, sp.speed * 1.35 + d * 0.25);
+          this.position.x += Math.sin(this.heading) * moveSpeed * dt;
+          this.position.z += Math.cos(this.heading) * moveSpeed * dt;
+        } else {
+          this.state = 'idle';
+        }
       } else {
+        // Recruited but no follow target (e.g. mounted): hold position.
         this.state = 'idle';
       }
       this.anim.alert *= Math.exp(-dt * 2);

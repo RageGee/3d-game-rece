@@ -99,13 +99,8 @@ export class Game {
 
     // Input UX: click to (re)acquire pointer lock.
     const canvas = this.renderer.domElement;
-    canvas.addEventListener('click', () => {
-      if (this.hud.titleVisible) this.hud.hideTitle();
-      this.input.requestLock();
-    });
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyH') this.hud.toggleHelp();
-    });
+    canvas.addEventListener('click', this.onCanvasClick);
+    window.addEventListener('keydown', this.onGlobalKeyDown);
     window.addEventListener('resize', this.onResize);
     window.addEventListener('beforeunload', this.onBeforeUnload);
 
@@ -150,15 +145,17 @@ export class Game {
     const pz = this.player.position.z;
     this.spawner.update(dt, px, pz, { x: px, z: pz });
     this.party.update(dt, px, pz, this.player.facing, this.mounted);
-    this.updateInteraction(dt);
-    this.updatePartySelection();
-    this.updateActions();
+    if (!this.hud.titleVisible) {
+      this.updateInteraction(dt);
+      this.updatePartySelection();
+      this.updateActions();
+    }
     this.water.update(dt, this.player.position.x, this.player.position.z);
     this.sky.follow(this.player.position.x, this.player.position.y, this.player.position.z);
 
-    // Periodic autosave.
+    // Periodic autosave (never while the title screen is up).
     this.saveTimer += dt;
-    if (this.saveTimer >= 45) {
+    if (this.saveTimer >= 45 && !this.hud.titleVisible) {
       this.saveTimer = 0;
       this.saveGame();
     }
@@ -222,19 +219,22 @@ export class Game {
         this.befriendProgress = 0;
       }
 
+      // Party full: static hint only (no hold progress, no toast spam).
+      if (this.party.full) {
+        this.befriendProgress = 0;
+        this.hud.showPrompt('Party is full — four companions max', null);
+        return;
+      }
+
       const holding = this.input.isDown('KeyE');
       if (holding) {
         this.befriendProgress = Math.min(1, this.befriendProgress + dt / 1.1);
         if (this.befriendProgress >= 1) {
           this.befriendProgress = 0;
-          if (this.party.full) {
-            this.hud.toast('Party is full — four companions max.');
-          } else {
-            this.spawner.remove(target);
-            this.party.add(target);
-            this.hud.toast(`${target.species.name} joined your party!`);
-            this.hud.setParty(this.party.info());
-          }
+          this.spawner.remove(target);
+          this.party.add(target);
+          this.hud.toast(`${target.species.name} joined your party!`);
+          this.hud.setParty(this.party.info());
           this.hud.hidePrompt();
           return;
         }
@@ -268,10 +268,10 @@ export class Game {
     this.hud.hidePrompt();
   }
 
-  /** Keys 1-4 select the active party member. */
+  /** Keys 1-4 select the active party member (edge-triggered). */
   private updatePartySelection(): void {
     for (let i = 0; i < 4; i++) {
-      if (this.input.isDown(`Digit${i + 1}`)) {
+      if (this.input.consumePress(`Digit${i + 1}`)) {
         if (i < this.party.size) {
           this.party.select(i);
           this.hud.setParty(this.party.info());
@@ -440,7 +440,17 @@ export class Game {
   }
 
   private readonly onBeforeUnload = (): void => {
-    this.saveGame();
+    // Don't create a save from a session that never left the title screen.
+    if (!this.hud.titleVisible) this.saveGame();
+  };
+
+  private readonly onCanvasClick = (): void => {
+    if (this.hud.titleVisible) this.hud.hideTitle();
+    this.input.requestLock();
+  };
+
+  private readonly onGlobalKeyDown = (e: KeyboardEvent): void => {
+    if (e.code === 'KeyH') this.hud.toggleHelp();
   };
 
   private readonly onResize = (): void => {
@@ -453,6 +463,8 @@ export class Game {
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
     window.removeEventListener('beforeunload', this.onBeforeUnload);
+    window.removeEventListener('keydown', this.onGlobalKeyDown);
+    this.renderer.domElement.removeEventListener('click', this.onCanvasClick);
     this.input.dispose();
     this.chunks.dispose();
     this.vegetation.dispose();

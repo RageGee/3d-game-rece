@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented here.
 Format inspired by [Keep a Changelog](https://keepachangelog.com/).
+Note: the 0.x version numbers track releases; "Phase" numbers track the
+roadmap in `docs/ROADMAP.md` — they are different scales.
+
+## [0.5.0] — 2026-12-16 — Phase 5 verification & stabilization
+### Fixed
+- Party-full "hold E" flow re-toasted every 1.1 s — now a static prompt.
+- Holding 1–4 rebuilt the party HUD every frame — selection is edge-triggered.
+- Title screen could write bogus saves (beforeunload / 45 s autosave) causing a
+  false "Welcome back" on the next visit — saves now require leaving the title.
+- R/F/K/E actions fired while the title overlay was up — gameplay input is
+  gated until the title is dismissed.
+- `Game.dispose()` leaked its `KeyH` keydown and canvas-click listeners.
+- Recruited creatures with no follow target fell through to wild AI — they now
+  hold position (mounted case).
+### Removed
+- Dead `CreatureSave` export (superseded by `SaveData`).
+### Added
+- 22 automated tests (62 total, 10 suites): creature AI transitions,
+  ground-riding physics (incl. steep-slope slowdown), party rules,
+  spawner determinism/despawn/cap, model disposal.
+- `docs/PHASE5_VERIFICATION.md` — full verification report (verified features,
+  exact tool results, defects, tech debt, milestone status).
 
 ## [0.4.0] — 2026-12-16 — Persistence & game loop
 ### Added

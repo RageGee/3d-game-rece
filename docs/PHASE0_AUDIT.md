@@ -28,7 +28,7 @@
 | Install dependencies (pip) | **Available** | `pypi.org` / `files.pythonhosted.org` reachable (unused so far) |
 | Execute TypeScript/JavaScript | **Available** | Node.js v22.22.3, npm 10.9.8 |
 | Type checking | **Available** | TypeScript 7.0.2 (`tsc --noEmit` verified clean) |
-| Unit tests | **Available** | Vitest 5.1.2 — 24/24 tests passing |
+| Unit tests | **Available** | Vitest 5.1.2 — 24/24 passing at audit time (62/62 as of the Phase 5 verification, 2026-12-16) |
 | Production build | **Available** | Vite 8.4.4 build verified (139 KB gzip) |
 | Dev server / live preview | **Available** | Vite dev server on 0.0.0.0:5173, live preview proxied to the user's browser |
 | Headless browser / WebGL test automation | **Unavailable** | Browser binaries cannot be downloaded (network restricted to GitHub/npm/PyPI). Rendering verified by the human in the live preview |
