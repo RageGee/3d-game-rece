@@ -8,10 +8,28 @@ their abilities, and creature-powered exploration are the heart of the game —
 this repo is the evolving home of the whole project, from first prototype to
 the full vision.
 
-> **Current build: Phase 5 (Persistence & Game Loop).** The full minimum
-> playable experience is in: explore the procedural valley, meet creatures,
-> befriend them into a party, ride a Stoneling, smash the blocked shortcut,
-> and your progress saves automatically. See the roadmap for what's next.
+> **Current build: Phase 6 + next-phase upgrade.** Explore the procedural
+> valley, meet and befriend creatures into a party, ride a Stoneling, smash
+> the boulder gate or cut the vine thicket, fly on a Gustwing, track your
+> discoveries in the journal, and play through a full day/night cycle — with
+> synthesized ambience and sound. Progress saves automatically. See the
+> roadmap for what's next.
+
+## 🌐 Live site
+
+The game is deployed on **GitHub Pages**: <https://ragegee.github.io/3d-game-rece/>
+
+Pages (legacy "deploy from branch" mode) serves the `docs/` folder of this
+repository — GitHub cannot run a build step without Actions, so the production
+build is committed there. After changing the code:
+
+```
+npm run pages:build   # builds and stages the site into docs/
+```
+
+then commit and push; Pages rebuilds automatically. The build uses relative
+asset URLs (`base: './'` in vite.config.ts), so it keeps working if the
+repository is renamed again.
 
 ## Quick start
 
