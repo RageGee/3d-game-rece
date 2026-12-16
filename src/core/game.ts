@@ -54,6 +54,9 @@ export class Game {
   private saveTimer = 0;
   private readonly clock = new THREE.Clock();
   private elapsed = 0;
+  private timeOfDay = 9.5;
+  /** Real seconds per full in-game day (8 minutes). */
+  private static readonly DAY_SECONDS = 480;
   private disposed = false;
 
   constructor(container: HTMLElement, options: GameOptions = {}) {
@@ -123,6 +126,7 @@ export class Game {
     if (this.disposed) return;
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.elapsed += dt;
+    this.timeOfDay = (this.timeOfDay + (dt / Game.DAY_SECONDS) * 24) % 24;
 
     // Systems.
     if (this.mounted) {
@@ -154,7 +158,8 @@ export class Game {
       this.updateActions();
     }
     this.water.update(dt, this.player.position.x, this.player.position.z);
-    this.sky.follow(this.player.position.x, this.player.position.y, this.player.position.z);
+    this.sky.follow(this.player.position.x, this.player.position.y, this.player.position.z, this.timeOfDay);
+    this.sky.setTimeOfDay(this.timeOfDay);
 
     // Periodic autosave (never while the title screen is up).
     this.saveTimer += dt;
@@ -163,8 +168,8 @@ export class Game {
       this.saveGame();
     }
 
-    // HUD: a slow day clock (0..24h) for atmosphere; full cycle comes later.
-    const timeOfDay = (9.5 + this.elapsed / 120) % 24;
+    // HUD: in-game day clock (0..24h), driven by the day/night cycle.
+    const timeOfDay = this.timeOfDay;
     const biome = this.terrain.biomeAt(this.player.position.x, this.player.position.z);
     let mode: string | undefined;
     if (this.flight && this.flight.state !== 'grounded') {
@@ -496,6 +501,7 @@ export class Game {
       })),
       boulderSmashed: this.boulder.smashed,
       playTime: this.elapsed,
+      timeOfDay: this.timeOfDay,
       savedAt: new Date().toISOString(),
     };
   }
@@ -510,6 +516,7 @@ export class Game {
     this.player.position.z = data.player.z;
     this.player.facing = data.player.facing;
     this.elapsed = data.playTime;
+    this.timeOfDay = typeof data.timeOfDay === 'number' ? data.timeOfDay : 9.5;
 
     data.party.forEach((entry, i) => {
       try {

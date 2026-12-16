@@ -16,6 +16,14 @@ export interface SaveData {
   boulderSmashed: boolean;
   playTime: number;
   savedAt: string;
+  /** Hour of day (0…24). Optional — absent in pre-0.7 saves (defaults apply). */
+  timeOfDay?: number;
+  /** Species ids discovered (seen in the wild). Optional for old saves. */
+  discovered?: string[];
+  /** Species ids ever recruited. Optional for old saves. */
+  recruitedSpecies?: string[];
+  /** Vine thicket cleared. Optional for old saves. */
+  vineCleared?: boolean;
 }
 
 const KEY = 'whispering-vale-save-v1';
