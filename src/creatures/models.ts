@@ -20,17 +20,29 @@ export interface CreatureModel {
   update(dt: number, anim: AnimState): void;
 }
 
+/**
+ * Deterministic blink envelope: returns an eye-scale factor (≈1 open,
+ * ≈0.12 during a blink). Pure — tested in tests/models.test.ts.
+ */
+export function eyeBlink(phase: number): number {
+  const w = ((phase * 0.37) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  return w > Math.PI * 2 - 0.22 ? 0.12 : 1;
+}
+
 function mat(color: number, flat = true): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.02, flatShading: flat });
 }
 
-function addEye(parent: THREE.Group, x: number, y: number, z: number, r = 0.08): void {
+function addEye(parent: THREE.Group, x: number, y: number, z: number, r = 0.08): THREE.Group {
+  const eyeGroup = new THREE.Group();
+  eyeGroup.position.set(x, y, z);
   const eye = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 8), mat(0x1c2129, true));
-  eye.position.set(x, y, z);
-  parent.add(eye);
+  eyeGroup.add(eye);
   const glint = new THREE.Mesh(new THREE.SphereGeometry(r * 0.38, 6, 6), mat(0xf2f6fa, true));
-  glint.position.set(x + r * 0.3, y + r * 0.35, z + r * 0.72);
-  parent.add(glint);
+  glint.position.set(r * 0.3, r * 0.35, r * 0.72);
+  eyeGroup.add(glint);
+  parent.add(eyeGroup);
+  return eyeGroup;
 }
 
 /** Mossling: round mossy critter with ears, a head-leaf and stubby feet. */
@@ -68,8 +80,7 @@ function buildMossling(sp: SpeciesDef): CreatureModel {
   leaf.rotation.z = -0.5;
   body.add(leaf);
 
-  addEye(body, -0.2, 0.82, 0.55);
-  addEye(body, 0.2, 0.82, 0.55);
+  const eyes = [addEye(body, -0.2, 0.82, 0.55), addEye(body, 0.2, 0.82, 0.55)];
 
   // Feet.
   for (const side of [-1, 1]) {
@@ -85,12 +96,15 @@ function buildMossling(sp: SpeciesDef): CreatureModel {
     update(dt, anim) {
       void dt;
       const bounce = Math.sin(anim.phase * 3.1) * anim.speed;
-      body.position.y = Math.abs(bounce) * 0.22;
+      const breathe = Math.sin(anim.phase * 0.9) * 0.02 * (1 - anim.speed);
+      body.position.y = Math.abs(bounce) * 0.22 + breathe;
       const squash = 1 + Math.sin(anim.phase * 3.1 + Math.PI / 2) * 0.08 * anim.speed;
-      body.scale.set(1 / squash, squash, 1 / squash);
+      body.scale.set(1 / squash, squash * (1 + breathe), 1 / squash);
       body.rotation.z = Math.sin(anim.phase * 1.5) * 0.07 * anim.speed;
       // Leaf wiggle: faster when alert.
       leaf.rotation.z = -0.5 + Math.sin(anim.phase * (2 + anim.alert * 6)) * (0.12 + anim.alert * 0.25);
+      const blink = eyeBlink(anim.phase);
+      for (const e of eyes) e.scale.y = blink;
     },
   };
 }
@@ -121,8 +135,7 @@ function buildGustwing(sp: SpeciesDef): CreatureModel {
   beak.rotation.x = Math.PI / 2;
   body.add(beak);
 
-  addEye(body, -0.17, 1.7, 0.86, 0.07);
-  addEye(body, 0.17, 1.7, 0.86, 0.07);
+  const eyes = [addEye(body, -0.17, 1.7, 0.86, 0.07), addEye(body, 0.17, 1.7, 0.86, 0.07)];
 
   // Tail feathers.
   const tail = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.9, 6), mat(sp.colorSecondary));
@@ -159,9 +172,13 @@ function buildGustwing(sp: SpeciesDef): CreatureModel {
       const flap = Math.sin(anim.phase * 4.2) * (0.35 + anim.speed * 0.45);
       wings[0].rotation.z = flap;
       wings[1].rotation.z = -flap;
-      body.position.y = Math.sin(anim.phase * 2.1) * (0.12 + anim.alert * 0.1) + anim.speed * 0.25;
-      body.rotation.x = -0.06 - anim.speed * 0.12;
+      const breathe = Math.sin(anim.phase * 0.85) * 0.015 * (1 - anim.speed);
+      body.position.y =
+        Math.sin(anim.phase * 2.1) * (0.12 + anim.alert * 0.1) + anim.speed * 0.25 + breathe;
+      body.rotation.x = -0.06 - anim.speed * 0.12 - anim.alert * 0.08;
       body.rotation.y = Math.sin(anim.phase * 1.05) * 0.06;
+      const blink = eyeBlink(anim.phase);
+      for (const e of eyes) e.scale.y = blink;
     },
   };
 }
@@ -195,8 +212,7 @@ function buildStoneling(sp: SpeciesDef): CreatureModel {
   snout.position.set(0, 0.98, 1.52);
   body.add(snout);
 
-  addEye(body, -0.22, 1.24, 1.44, 0.075);
-  addEye(body, 0.22, 1.24, 1.44, 0.075);
+  const eyes = [addEye(body, -0.22, 1.24, 1.44, 0.075), addEye(body, 0.22, 1.24, 1.44, 0.075)];
 
   // Tail.
   const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.85), mat(sp.colorSecondary));
@@ -231,9 +247,12 @@ function buildStoneling(sp: SpeciesDef): CreatureModel {
       legs[3].rotation.x = Math.sin(gait) * 0.55 * anim.speed;
       legs[1].rotation.x = Math.sin(gait + Math.PI) * 0.55 * anim.speed;
       legs[2].rotation.x = Math.sin(gait + Math.PI) * 0.55 * anim.speed;
-      body.position.y = Math.abs(Math.sin(gait)) * 0.07 * anim.speed;
+      const breathe = Math.sin(anim.phase * 0.75) * 0.012 * (1 - anim.speed);
+      body.position.y = Math.abs(Math.sin(gait)) * 0.07 * anim.speed + breathe;
       body.rotation.z = Math.sin(gait) * 0.03 * anim.speed;
-      body.rotation.x = anim.speed * 0.05;
+      body.rotation.x = anim.speed * 0.05 + anim.alert * 0.06;
+      const blink = eyeBlink(anim.phase);
+      for (const e of eyes) e.scale.y = blink;
     },
   };
 }
@@ -257,11 +276,12 @@ function buildBrookskip(sp: SpeciesDef): CreatureModel {
   body.add(head);
 
   // Big eyes on top.
+  const eyes: THREE.Group[] = [];
   for (const side of [-1, 1]) {
     const bump = new THREE.Mesh(new THREE.SphereGeometry(0.19, 9, 7), mat(sp.colorSecondary));
     bump.position.set(side * 0.26, 1.28, 0.28);
     body.add(bump);
-    addEye(body, side * 0.29, 1.32, 0.44, 0.11);
+    eyes.push(addEye(body, side * 0.29, 1.32, 0.44, 0.11));
   }
 
   // Smile.
@@ -301,12 +321,15 @@ function buildBrookskip(sp: SpeciesDef): CreatureModel {
     update(dt, anim) {
       void dt;
       const hop = Math.abs(Math.sin(anim.phase * 3.4)) * anim.speed;
-      body.position.y = hop * 0.42;
+      const breathe = Math.sin(anim.phase * 1.1) * 0.02 * (1 - anim.speed);
+      body.position.y = hop * 0.42 + breathe;
       const squash = 1 - hop * 0.16;
-      body.scale.set(1 + hop * 0.1, squash, 1 + hop * 0.1);
+      body.scale.set(1 + hop * 0.1, squash * (1 + breathe), 1 + hop * 0.1);
       hind[0].rotation.x = -hop * 0.9;
       hind[1].rotation.x = -hop * 0.9;
-      body.rotation.x = anim.speed * 0.14;
+      body.rotation.x = anim.speed * 0.14 + anim.alert * -0.07;
+      const blink = eyeBlink(anim.phase);
+      for (const e of eyes) e.scale.y = blink;
     },
   };
 }
