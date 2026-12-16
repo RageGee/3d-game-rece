@@ -1,2 +1,95 @@
-# DTF_Auto_Prep
-Just a try at DTF Auto prep Capabilities
+# Whispering Vale
+
+**An infinite procedural 3D creature adventure — playable in your browser.**
+
+Explore a living valley of forest, river and mountain. The world generates
+procedurally from a seed and streams endlessly in every direction. Creatures,
+their abilities, and creature-powered exploration are the heart of the game —
+this repo is the evolving home of the whole project, from first prototype to
+the full vision.
+
+> **Current build: Phase 2 (Living Landscape).** The world is explorable with
+> procedural terrain, vegetation, water, sky and a third-person character.
+> Creatures, capture, riding and save/load are on the roadmap below.
+
+## Quick start
+
+```bash
+npm install        # installs three, vite, typescript, vitest
+npm run dev        # starts the dev server -> http://localhost:5173
+```
+
+Open the printed URL (or the live preview link), click **CLICK TO EXPLORE**,
+and play. Optional: `http://localhost:5173/?seed=my-world` loads a different
+deterministic world.
+
+### Other commands
+
+```bash
+npm test           # unit tests (rng / noise / terrain / vegetation determinism)
+npm run build      # type check + production build into dist/
+npm run preview    # serve the production build locally
+```
+
+## Controls
+
+| Input | Action |
+|---|---|
+| **W A S D** / arrows | Move |
+| **Shift** | Sprint |
+| **Space** | Jump (swim up in water) |
+| **Mouse** | Look around (click the canvas to capture the cursor) |
+| **Mouse wheel** | Zoom camera |
+| **H** | Toggle the help bar |
+| **Esc** | Release the cursor |
+
+## What's in the game today
+
+* Seeded, deterministic procedural terrain — rolling hills, a meandering river,
+  a north-biased mountain range, biome colouring (shore/grass/forest/rock/snow).
+* Infinite chunk streaming: the world builds around you and unloads behind you.
+* Third-person character with running, sprinting, jumping, slope sliding and
+  buoyant swimming.
+* Orbit camera with terrain collision and zoom.
+* Instanced vegetation: pines and broadleaf trees, rocks and grass, placed
+  deterministically per chunk (they regrow identically).
+* Stylized atmosphere: gradient sky dome, sun with soft shadows, fog, animated water.
+* Live HUD: position, biome, chunk count, FPS.
+
+## Project layout
+
+```
+src/core/       game loop, seeded RNG, input
+src/world/      noise, terrain, chunk streaming, vegetation
+src/player/     movement controller, camera rig, explorer character
+src/render/     sky & water
+src/ui/         HUD
+tests/          headless unit tests (Vitest)
+docs/           PHASE0_AUDIT.md, ARCHITECTURE.md, ROADMAP.md
+CHANGELOG.md    release history
+```
+
+## Development status & roadmap
+
+See [docs/ROADMAP.md](docs/ROADMAP.md) for the full phase plan and honest
+status markers, and [CHANGELOG.md](CHANGELOG.md) for what landed when.
+Design principles (deterministic world, data-driven creatures, offline-first)
+are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The Phase 0 capability/licensing audit is in [docs/PHASE0_AUDIT.md](docs/PHASE0_AUDIT.md).
+
+**Verified:** type check, unit tests (27 passing), production build, dev server.
+**Unverified (no headless WebGL here):** in-browser rendering is verified
+manually via the live preview.
+
+## Tech stack
+
+TypeScript + Vite + three.js (WebGL2) + Vitest. All dependencies are
+permissive-licensed (MIT/Apache-2.0), free, and the game makes **zero runtime
+network calls** — everything is generated procedurally in the browser.
+
+## License
+
+This project's original code is released under the [MIT License](LICENSE).
+Third-party dependencies keep their own licenses (see `docs/PHASE0_AUDIT.md`).
+No Pokémon or other third-party IP is included; all creatures and assets are
+original and generated procedurally.
