@@ -27,7 +27,7 @@ deterministic world.
 ### Other commands
 
 ```bash
-npm test           # unit tests (11 suites: rng, noise, terrain, vegetation, species, creature, party, spawner, obstacle, save, flight)
+npm test           # unit tests (16 suites: rng, noise, terrain, vegetation, species, creature, party, spawner, obstacle, save, flight, sky, discovery, abilities, audio, models)
 npm run build      # type check + production build into dist/
 npm run preview    # serve the production build locally
 ```
@@ -43,9 +43,11 @@ npm run preview    # serve the production build locally
 | **Mouse wheel** | Zoom camera |
 | **E** (hold) | Befriend a nearby creature |
 | **R** | Ride / dismount a rideable companion |
-| **F** | Use a companion's ability (e.g. smash the boulder gate) |
+| **F** | Use a companion's ability (smash boulders / cut vines) |
 | **1 – 4** | Select the active party member |
+| **J** | Discovery journal |
 | **K** | Save progress |
+| **M** | Mute / unmute sound |
 | **H** | Toggle the help bar |
 | **N** | Fresh world (on the title screen) |
 | **Esc** | Release the cursor |
@@ -54,6 +56,8 @@ npm run preview    # serve the production build locally
 
 * Seeded, deterministic procedural terrain — rolling hills, a meandering river,
   a north-biased mountain range, biome colouring (shore/grass/forest/rock/snow).
+* **Full day/night cycle** (8 real minutes per day): sun and moon arcs, dusk
+  and dawn sky palettes, stars at night, moonlit darkness, in-game clock.
 * Infinite chunk streaming: the world builds around you and unloads behind you.
 * Third-person character with running, sprinting, jumping, slope sliding and
   buoyant swimming.
@@ -62,6 +66,10 @@ npm run preview    # serve the production build locally
   flee, curious species approach, all wander and rest.
 * **Befriending & party**: hold **E** near a creature to recruit it (max 4),
   followers trail behind you, **1-4** selects the active companion.
+* **Discovery journal** (**J**): every species you sight is logged with its
+  behaviour, habitat and abilities; befriending completes the entry.
+* **Capability-based obstacles**: a Stoneling **smashes** the boulder gate, a
+  Mossling **cuts** the vine thicket — one problem, multiple creature solutions.
 * **Creature-powered exploration**: press **R** to ride a Stoneling (faster
   travel), press **F** near the boulder gate to smash the blocked shortcut.
 * **Creature-powered flight**: recruit a **Gustwing**, press **R** to mount,
@@ -70,6 +78,8 @@ npm run preview    # serve the production build locally
   (physics-limited: climb rate, ceiling, stall — no stamina).
 * **Save/load**: autosaves to your browser (localStorage); **K** saves, **N**
   on the title screen starts a fresh world. `?seed=word` loads a chosen world.
+* **Procedural audio** (**M** mutes): synthesized wind ambience, day birdsong,
+  night crickets, footsteps, interaction sounds — zero audio files.
 * Instanced vegetation: pines and broadleaf trees, rocks and grass, placed
   deterministically per chunk (they regrow identically).
 * Stylized atmosphere: gradient sky dome, sun with soft shadows, fog, animated water.
@@ -96,7 +106,7 @@ Design principles (deterministic world, data-driven creatures, offline-first)
 are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 The Phase 0 capability/licensing audit is in [docs/PHASE0_AUDIT.md](docs/PHASE0_AUDIT.md).
 
-**Verified:** type check, unit tests (**84 passing** across 11 suites), production build, dev server.
+**Verified:** type check, unit tests (**112 passing** across 16 suites), production build, dev server.
 **Unverified (no headless WebGL here):** in-browser rendering is verified
 manually via the live preview. See [docs/PHASE5_VERIFICATION.md](docs/PHASE5_VERIFICATION.md)
 for the full verification report.

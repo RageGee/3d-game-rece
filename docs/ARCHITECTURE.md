@@ -15,18 +15,21 @@ src/
   core/       rng (seeded PRNG/hash), input (keyboard/mouse/pointer-lock), game (loop & wiring)
   world/      noise (value noise + fBm/ridged), terrain (height field, river, biomes),
               chunk (meshing + streaming), vegetation (instanced props),
-              obstacle (boulder gate: collision + smashable shortcut)
+              obstacle (boulder gate), vinegate (vine thicket) — capability-solvable
   player/     controller (movement physics), cameraRig (orbit + collision),
               explorer (procedural player character),
               flight (reusable aerial traversal: state machine + FlightProfile)
-  creatures/  species (data tables + capability flags), models (procedural bodies),
-              creature (entity + AI state machine), spawner (deterministic population),
-              party (recruited followers, active selection)
-  render/     sky (dome shader, sun, fog), water (animated surface)
+  creatures/  species (data tables + capability flags), models (procedural bodies +
+              blink/breathe envelopes), creature (entity + AI state machine),
+              spawner (deterministic population), party (recruited followers),
+              abilities (AbilityKind resolution), discovery (journal state)
+  render/     sky (day/night dome shader, sun/moon, stars, fog), water (animated surface)
   save/       storage (versioned localStorage save/load)
-  ui/         hud (DOM overlay: prompts, party panel, toasts)
+  audio/      synth (WebAudio procedural ambience + SFX)
+  ui/         hud (DOM overlay: prompts, party panel, toasts), journal (discovery panel)
 tests/        unit tests (rng, noise, terrain, vegetation, species, creature,
-              party, spawner, obstacle, save, flight) — pure logic, run headless via Vitest
+              party, spawner, obstacle, save, flight, sky, discovery, abilities,
+              audio patterns, models) — pure logic, run headless via Vitest
 ```
 
 ## World generation pipeline
@@ -48,7 +51,7 @@ Save files will be versioned JSON in `localStorage` (world seed, player state, p
 discovered species). The world itself is never stored — it is regenerated from the seed.
 
 ## Testing strategy
-* **Headless (Vitest, 11 suites / 84 tests):** determinism of rng/noise/terrain/spawners,
+* **Headless (Vitest, 16 suites / 112 tests):** determinism of rng/noise/terrain/spawners,
   river carving, biome rules, spawn validity, creature AI transitions, riding physics,
   party rules, boulder collision, save round-trip and corruption rejection, flight
   state machine (see `tests/`).

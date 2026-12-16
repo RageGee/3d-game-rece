@@ -5,6 +5,31 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 Note: the 0.x version numbers track releases; "Phase" numbers track the
 roadmap in `docs/ROADMAP.md` — they are different scales.
 
+## [0.7.0] — 2026-12-16 — Next phase: atmosphere, discovery, abilities, audio
+### Added
+- **Day/night cycle**: sun/moon arcs, 9-keyframe sky palettes (dawn/dusk/night),
+  starfield, moonlit darkness, in-game clock (8 real minutes per day), time
+  persisted in saves (old saves default to morning).
+- **Discovery journal** (**J**): sightings and recruitments logged per species
+  with behaviour/habitat/ability tags; discovery toasts; completion counter;
+  persisted in saves (optional fields — old saves load unchanged).
+- **Capability-based obstacle framework**: generic `AbilityKind` resolution
+  (smash/cut, with burn/illuminate reserved); new **vine thicket** obstacle
+  solvable by Mossling's `cut` **or** Stoneling's `smash` — obstacles declare
+  ability kinds, never species; both gates collide and persist.
+- **Procedural audio** (**M** mutes): synthesized wind ambience, day birdsong,
+  night crickets, footsteps, jump/land, befriend chime, discovery sting,
+  smash/cut, flight sounds — zero audio files, zero licences needed.
+- **Creature animation polish**: idle breathing, deterministic eye blinks,
+  alert-reactive poses on all four species.
+- Research deliverables: capability audit, game-resource research (Sculta GPL
+  tool-boundary adoption, PokeAPI 187-table study), creature-design framework
+  with original concept sheet, improvement roadmap, this phase's implementation
+  report (see docs/NEXT-PHASE-*).
+### Changed
+- Mossling description: razor leaf-blades (its `cut` role).
+- 112 tests across 16 suites (28 new), zero regressions.
+
 ## [0.6.0] — 2026-12-16 — Creature-powered flight (Phase 6)
 ### Added
 - **Aerial traversal**: recruit a Gustwing, mount with R, take off with Space.

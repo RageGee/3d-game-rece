@@ -44,8 +44,12 @@ First playable region: **Whispering Vale**. Status markers: ✅ done · 🔨 in 
 - [x] Autosave + manual save (K) + fresh-world reset (N)
 - [x] **Phase 5 verification pass complete** — 62 tests across 10 suites; see
       `docs/PHASE5_VERIFICATION.md` for the verified/unverified breakdown
-- [ ] Discovery journal, light progression
-- [ ] Polish pass (feel, feedback, performance)
+- [x] **Discovery journal** (J) + first-sighting/recruitment tracking, persisted
+- [x] **Day/night cycle** (sun/moon, stars, sky palettes, in-game clock)
+- [x] **Capability-based obstacle framework** (smash/cut; vine thicket + boulder
+      gate — one problem, multiple creature solutions)
+- [x] **Procedural audio** (WebAudio synthesis: ambience + interaction SFX, M mutes)
+- [ ] Light progression (journal completion reward, first quest)
 
 ## Phase 6 — World expansion ⬜ (future)
 - More biomes (desert, snowfields, caves), more creatures and abilities, weather,

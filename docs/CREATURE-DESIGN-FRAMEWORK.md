@@ -5,6 +5,11 @@
 **All creatures, names, models and animations in Whispering Vale are original.**
 No Pokémon IP, sprites, names or assets are used.
 
+![Original creature concept sheet](creature-concept.jpg)
+*Original concept sheet (generated for this document — the four current species
+illustrate the Orbic, Avian, Quadruped-sturdy and Anuran families: distinct
+silhouettes, two hues + one accent each.)*
+
 ## 1. Design pillars
 
 1. **Silhouette first** — a creature must be identifiable as a pure black shape.
