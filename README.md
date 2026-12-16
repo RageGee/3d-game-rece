@@ -8,9 +8,10 @@ their abilities, and creature-powered exploration are the heart of the game —
 this repo is the evolving home of the whole project, from first prototype to
 the full vision.
 
-> **Current build: Phase 2 (Living Landscape).** The world is explorable with
-> procedural terrain, vegetation, water, sky and a third-person character.
-> Creatures, capture, riding and save/load are on the roadmap below.
+> **Current build: Phase 5 (Persistence & Game Loop).** The full minimum
+> playable experience is in: explore the procedural valley, meet creatures,
+> befriend them into a party, ride a Stoneling, smash the blocked shortcut,
+> and your progress saves automatically. See the roadmap for what's next.
 
 ## Quick start
 
@@ -50,11 +51,19 @@ npm run preview    # serve the production build locally
 * Infinite chunk streaming: the world builds around you and unloads behind you.
 * Third-person character with running, sprinting, jumping, slope sliding and
   buoyant swimming.
-* Orbit camera with terrain collision and zoom.
+* **4 original creatures** (Mossling, Gustwing, Stoneling, Brookskip) with
+  procedural models, distinct silhouettes and behaviour-driven AI — shy species
+  flee, curious species approach, all wander and rest.
+* **Befriending & party**: hold **E** near a creature to recruit it (max 4),
+  followers trail behind you, **1-4** selects the active companion.
+* **Creature-powered exploration**: press **R** to ride a Stoneling (faster
+  travel), press **F** near the boulder gate to smash the blocked shortcut.
+* **Save/load**: autosaves to your browser (localStorage); **K** saves, **N**
+  on the title screen starts a fresh world. `?seed=word` loads a chosen world.
 * Instanced vegetation: pines and broadleaf trees, rocks and grass, placed
   deterministically per chunk (they regrow identically).
 * Stylized atmosphere: gradient sky dome, sun with soft shadows, fog, animated water.
-* Live HUD: position, biome, chunk count, FPS.
+* Live HUD: position, biome, party panel, interaction prompts, FPS.
 
 ## Project layout
 

@@ -3,6 +3,8 @@
  */
 export class Input {
   readonly keys = new Set<string>();
+  /** Keys pressed since the last consumePress/clearPresses (edge triggers). */
+  readonly justPressed = new Set<string>();
   /** Accumulated mouse look (radians) since last consume. */
   lookYaw = 0;
   lookPitch = 0;
@@ -11,6 +13,7 @@ export class Input {
   pointerLocked = false;
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
+    if (!this.keys.has(e.code)) this.justPressed.add(e.code);
     this.keys.add(e.code);
     if (e.code === 'Space') e.preventDefault();
   };
@@ -28,7 +31,10 @@ export class Input {
   };
   private readonly onPointerLockChange = (): void => {
     this.pointerLocked = document.pointerLockElement === this.canvas;
-    if (!this.pointerLocked) this.keys.clear();
+    if (!this.pointerLocked) {
+      this.keys.clear();
+      this.justPressed.clear();
+    }
   };
 
   constructor(private readonly canvas: HTMLElement) {
@@ -49,6 +55,16 @@ export class Input {
 
   isDown(code: string): boolean {
     return this.keys.has(code);
+  }
+
+  /** Edge-triggered press: true exactly once per physical key press. */
+  consumePress(code: string): boolean {
+    return this.justPressed.delete(code);
+  }
+
+  /** Drop any unconsumed presses (call at end of frame). */
+  clearPresses(): void {
+    this.justPressed.clear();
   }
 
   /** Consume accumulated look input. */

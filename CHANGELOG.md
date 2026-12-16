@@ -3,6 +3,33 @@
 All notable changes to this project are documented here.
 Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.4.0] — 2026-12-16 — Persistence & game loop
+### Added
+- Local save/load (localStorage, versioned payload): player position, party,
+  smashed-obstacle state, play time. Autosave every 45 s and on page unload;
+  manual save with **K**. Saved progress restores automatically on load;
+  **N** on the title screen (or `?fresh=1`) starts a fresh world.
+
+## [0.3.0] — 2026-12-16 — Creature-powered exploration
+### Added
+- Ground riding: mount/dismount (**R**) any rideable party member (Stoneling);
+  camera-relative steering, sprint gallop, steep-slope slowdown.
+- Blocked shortcut: a boulder gate on the northern path with circle collision.
+  A smash-capable creature (**F**) clears it — the game's first
+  creature-powered environmental interaction, with a smash animation and
+  persistent "shortcut open" state.
+
+## [0.2.5] — 2026-12-16 — Living creatures
+### Added
+- 4 original species (Mossling, Gustwing, Stoneling, Brookskip): data-driven
+  table with habitats, behaviour profiles and capability flags.
+- Procedural creature models per archetype with distinct silhouettes and
+  procedural animation (walk gaits, wing flap, hop squash-stretch).
+- AI: idle/wander/flee/approach with behaviour-driven reactions; deterministic
+  biome-based spawning; distance despawn.
+- Party system: hold-**E** befriending with progress bar, follower trail,
+  selection with **1-4**, capability tags in the party panel.
+
 ## [0.2.0] — 2026-12-16 — Living landscape
 ### Added
 - Deterministic instanced vegetation per chunk: trees (trunk + canopy), rocks, grass tufts.

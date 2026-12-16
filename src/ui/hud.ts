@@ -79,8 +79,8 @@ export class Hud {
                   font-size:17px;font-weight:600;letter-spacing:1px;">
         CLICK TO EXPLORE
       </div>
-      <div style="margin-top:18px;font-size:12.5px;opacity:0.75;">
-        Phase 1 build · procedural terrain · more to come
+      <div class="save-hint" style="margin-top:18px;font-size:12.5px;opacity:0.75;">
+        Click to begin your adventure
       </div>`;
     this.root.appendChild(this.title);
     this.title.addEventListener('click', () => this.hideTitle());

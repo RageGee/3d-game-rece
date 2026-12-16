@@ -12,13 +12,18 @@ import { Explorer } from '../player/explorer';
 import { Sky } from '../render/sky';
 import { Water } from '../render/water';
 import { Hud } from '../ui/hud';
-import { seedFromString } from './rng';
+import { seedFromString, mulberry32, hash2dInt } from './rng';
 import { CreatureSpawner } from '../creatures/spawner';
 import { Party } from '../creatures/party';
-import type { Creature } from '../creatures/creature';
+import { Creature } from '../creatures/creature';
+import { speciesById } from '../creatures/species';
+import { BoulderGate } from '../world/obstacle';
+import { writeSave, type SaveData } from '../save/storage';
 
 export interface GameOptions {
   seedText?: string;
+  /** Restore point from a previous session (save/load). */
+  restore?: SaveData | null;
 }
 
 export class Game {
@@ -37,8 +42,13 @@ export class Game {
   private readonly hud: Hud;
   private readonly spawner: CreatureSpawner;
   private readonly party = new Party();
+  private readonly boulder: BoulderGate;
+  readonly seedText: string;
+  readonly seed: number;
+  private mounted: Creature | null = null;
   private befriendProgress = 0;
   private befriendTarget: Creature | null = null;
+  private saveTimer = 0;
   private readonly clock = new THREE.Clock();
   private elapsed = 0;
   private disposed = false;
@@ -46,6 +56,8 @@ export class Game {
   constructor(container: HTMLElement, options: GameOptions = {}) {
     const seedText = options.seedText ?? 'whispering-vale';
     const seed = seedFromString(seedText);
+    this.seedText = seedText;
+    this.seed = seed;
 
     // Renderer.
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -68,7 +80,8 @@ export class Game {
     this.terrain = new Terrain(seed);
     this.chunks = new ChunkManager(this.scene, this.terrain);
     this.vegetation = new VegetationManager(this.scene, this.terrain, seed);
-    this.player = new PlayerController(this.terrain);
+    const spawn = this.terrain.spawnPoint();
+    this.player = new PlayerController(this.terrain, spawn);
     this.rig = new CameraRig(this.camera, this.terrain, this.player);
     this.explorer = new Explorer();
     this.scene.add(this.explorer.root);
@@ -76,6 +89,7 @@ export class Game {
     this.water = new Water(this.scene);
     this.hud = new Hud(container);
     this.spawner = new CreatureSpawner(this.scene, this.terrain, seed);
+    this.boulder = new BoulderGate(this.scene, this.terrain, spawn.x + 4, spawn.z - 150);
     this.hud.setParty([]);
 
     // Start the camera behind the player.
@@ -93,6 +107,13 @@ export class Game {
       if (e.code === 'KeyH') this.hud.toggleHelp();
     });
     window.addEventListener('resize', this.onResize);
+    window.addEventListener('beforeunload', this.onBeforeUnload);
+
+    // Restore saved progress (Phase 5).
+    if (options.restore) {
+      this.restoreSave(options.restore);
+      this.hud.toast('Welcome back — progress restored.');
+    }
   }
 
   start(): void {
@@ -106,23 +127,43 @@ export class Game {
     this.elapsed += dt;
 
     // Systems.
-    this.player.update(dt, this.input, this.rig.movementYaw());
+    if (this.mounted) {
+      this.updateMounted(dt);
+    } else {
+      this.player.update(dt, this.input, this.rig.movementYaw());
+      // Blocked-shortcut collision (until smashed).
+      const resolved = this.boulder.resolve(this.player.position.x, this.player.position.z);
+      this.player.position.x = resolved.x;
+      this.player.position.z = resolved.z;
+    }
     this.rig.update(dt, this.input);
     this.explorer.update(dt, this.player);
     this.chunks.update(this.player.position.x, this.player.position.z);
     this.vegetation.update(this.player.position.x, this.player.position.z);
+    this.boulder.update(dt);
+    if (this.boulder.announceOnce(this.player.position.x, this.player.position.z)) {
+      this.hud.toast('A pile of boulders blocks the northern shortcut…');
+    }
 
     // Creatures & party.
     const px = this.player.position.x;
     const pz = this.player.position.z;
     this.spawner.update(dt, px, pz, { x: px, z: pz });
-    this.party.update(dt, px, pz, this.player.facing, null);
+    this.party.update(dt, px, pz, this.player.facing, this.mounted);
     this.updateInteraction(dt);
     this.updatePartySelection();
+    this.updateActions();
     this.water.update(dt, this.player.position.x, this.player.position.z);
     this.sky.follow(this.player.position.x, this.player.position.y, this.player.position.z);
 
-    // HUD: a slow day clock (0..24h) for atmosphere; full cycle comes in Phase 2.
+    // Periodic autosave.
+    this.saveTimer += dt;
+    if (this.saveTimer >= 45) {
+      this.saveTimer = 0;
+      this.saveGame();
+    }
+
+    // HUD: a slow day clock (0..24h) for atmosphere; full cycle comes later.
     const timeOfDay = (9.5 + this.elapsed / 120) % 24;
     const biome = this.terrain.biomeAt(this.player.position.x, this.player.position.z);
     this.hud.update(dt, {
@@ -135,6 +176,7 @@ export class Game {
     });
 
     this.renderer.render(this.scene, this.camera);
+    this.input.clearPresses();
   };
 
   /** Nearest wild creature within interaction range. */
@@ -155,45 +197,75 @@ export class Game {
     return best;
   }
 
-  /** Hold-E befriending with a progress bar. */
+  /** Context interaction prompts + hold-E befriending. */
   private updateInteraction(dt: number): void {
-    const target = this.nearestWild(3.4);
-    if (!target) {
+    const px = this.player.position.x;
+    const pz = this.player.position.z;
+
+    // 1. Blocked shortcut (highest priority).
+    if (!this.boulder.smashed && this.boulder.distTo(px, pz) < 9.5) {
+      const smasher = this.party.list().find((m) => m.species.capabilities.smash);
+      if (smasher) {
+        this.hud.showPrompt(`Press F — ${smasher.species.name} smashes the boulders`, null);
+      } else {
+        this.hud.showPrompt('The boulders are too heavy — a strong creature could smash them', null);
+      }
       this.befriendProgress = 0;
-      this.befriendTarget = null;
-      this.hud.hidePrompt();
       return;
     }
 
-    if (target !== this.befriendTarget) {
-      this.befriendTarget = target;
-      this.befriendProgress = 0;
-    }
-
-    const holding = this.input.isDown('KeyE');
-    if (holding) {
-      this.befriendProgress = Math.min(1, this.befriendProgress + dt / 1.1);
-      if (this.befriendProgress >= 1) {
+    // 2. Befriend a nearby wild creature (hold E).
+    const target = this.nearestWild(3.4);
+    if (target) {
+      if (target !== this.befriendTarget) {
+        this.befriendTarget = target;
         this.befriendProgress = 0;
-        if (this.party.full) {
-          this.hud.toast('Party is full — four companions max.');
-        } else {
-          this.spawner.remove(target);
-          this.party.add(target);
-          this.hud.toast(`${target.species.name} joined your party!`);
-          this.hud.setParty(this.party.info());
-        }
-        this.hud.hidePrompt();
-        return;
       }
-    } else {
-      this.befriendProgress = Math.max(0, this.befriendProgress - dt * 1.6);
+
+      const holding = this.input.isDown('KeyE');
+      if (holding) {
+        this.befriendProgress = Math.min(1, this.befriendProgress + dt / 1.1);
+        if (this.befriendProgress >= 1) {
+          this.befriendProgress = 0;
+          if (this.party.full) {
+            this.hud.toast('Party is full — four companions max.');
+          } else {
+            this.spawner.remove(target);
+            this.party.add(target);
+            this.hud.toast(`${target.species.name} joined your party!`);
+            this.hud.setParty(this.party.info());
+          }
+          this.hud.hidePrompt();
+          return;
+        }
+      } else {
+        this.befriendProgress = Math.max(0, this.befriendProgress - dt * 1.6);
+      }
+
+      this.hud.showPrompt(
+        `Hold E — Befriend ${target.species.name}`,
+        holding ? this.befriendProgress : null,
+      );
+      return;
     }
 
-    this.hud.showPrompt(
-      `Hold E — Befriend ${target.species.name}`,
-      holding ? this.befriendProgress : null,
-    );
+    this.befriendProgress = 0;
+    this.befriendTarget = null;
+
+    // 3. Riding prompts.
+    if (this.mounted) {
+      this.hud.showPrompt(`Riding ${this.mounted.species.name} — Press R to dismount`, null);
+      return;
+    }
+    const rideable = this.party
+      .list()
+      .find((m) => m.species.capabilities.ride && m.position.distanceTo(this.player.position) < 5);
+    if (rideable) {
+      this.hud.showPrompt(`Press R — Ride ${rideable.species.name}`, null);
+      return;
+    }
+
+    this.hud.hidePrompt();
   }
 
   /** Keys 1-4 select the active party member. */
@@ -208,6 +280,169 @@ export class Game {
     }
   }
 
+  /** Edge-triggered actions: R ride/dismount, F smash, K quick save. */
+  private updateActions(): void {
+    if (this.input.consumePress('KeyR')) {
+      if (this.mounted) {
+        this.dismount();
+      } else {
+        this.tryMount();
+      }
+    }
+    if (this.input.consumePress('KeyF')) {
+      this.trySmash();
+    }
+    if (this.input.consumePress('KeyK')) {
+      this.saveGame();
+      this.hud.toast('Progress saved.');
+    }
+  }
+
+  /** Mount the nearest rideable party member. */
+  private tryMount(): void {
+    const rideable = this.party
+      .list()
+      .find((m) => m.species.capabilities.ride && m.position.distanceTo(this.player.position) < 5);
+    if (!rideable) return;
+    this.mounted = rideable;
+    this.explorer.root.visible = false;
+    this.player.velocity.x = 0;
+    this.player.velocity.y = 0;
+    this.player.velocity.z = 0;
+    this.hud.toast(`Riding ${rideable.species.name}. Hold Shift to gallop!`);
+  }
+
+  private dismount(): void {
+    const m = this.mounted;
+    if (!m) return;
+    // Step off to the left of the mount.
+    const side = m.heading + Math.PI / 2;
+    this.player.position.x = m.position.x + Math.cos(side) * 1.9;
+    this.player.position.z = m.position.z + Math.sin(side) * 1.9;
+    this.player.position.y = this.terrain.height(this.player.position.x, this.player.position.z) + 0.05;
+    this.player.facing = m.heading;
+    this.mounted = null;
+    this.explorer.root.visible = true;
+    this.hud.toast('Dismounted.');
+  }
+
+  /** Player movement while riding: drive the mount with the camera-relative input. */
+  private updateMounted(dt: number): void {
+    const m = this.mounted;
+    if (!m) return;
+
+    let fwd = 0;
+    let strafe = 0;
+    if (this.input.isDown('KeyW') || this.input.isDown('ArrowUp')) fwd += 1;
+    if (this.input.isDown('KeyS') || this.input.isDown('ArrowDown')) fwd -= 1;
+    if (this.input.isDown('KeyD') || this.input.isDown('ArrowRight')) strafe += 1;
+    if (this.input.isDown('KeyA') || this.input.isDown('ArrowLeft')) strafe -= 1;
+
+    const mag = Math.hypot(fwd, strafe);
+    let dirX = 0;
+    let dirZ = 0;
+    if (mag > 1e-4) {
+      fwd /= mag;
+      strafe /= mag;
+      const yaw = this.rig.movementYaw();
+      const sin = Math.sin(yaw);
+      const cos = Math.cos(yaw);
+      dirX = -sin * fwd + cos * strafe;
+      dirZ = -cos * fwd - sin * strafe;
+    }
+
+    const sprint = this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight');
+    const speed = m.species.runSpeed * (sprint ? 3.4 : 2.2);
+    m.ride(dt, dirX, dirZ, speed);
+
+    // The player sits on the mount; keep the camera target on the creature.
+    this.player.position.x = m.position.x;
+    this.player.position.y = m.position.y;
+    this.player.position.z = m.position.z;
+    this.player.facing = m.heading;
+
+    // The mount still collides with the boulder gate.
+    const resolved = this.boulder.resolve(m.position.x, m.position.z);
+    m.position.x = resolved.x;
+    m.position.z = resolved.z;
+    this.player.position.x = resolved.x;
+    this.player.position.z = resolved.z;
+  }
+
+  /** Try to smash the boulder gate with a capable party member. */
+  private trySmash(): void {
+    if (this.boulder.smashed) return;
+    if (this.boulder.distTo(this.player.position.x, this.player.position.z) > 11) return;
+    const smasher = this.party.list().find((m) => m.species.capabilities.smash);
+    if (!smasher) {
+      this.hud.toast('No creature in your party can smash boulders.');
+      return;
+    }
+    this.boulder.smash();
+    this.hud.toast(`${smasher.species.name} smashed through! The shortcut is open.`);
+    this.saveGame();
+  }
+
+  /** Build the current save payload. */
+  private makeSaveData(): SaveData {
+    return {
+      version: 1,
+      seedText: this.seedText,
+      player: {
+        x: this.player.position.x,
+        y: this.player.position.y,
+        z: this.player.position.z,
+        facing: this.player.facing,
+      },
+      party: this.party.list().map((m) => ({
+        speciesId: m.species.id,
+        x: m.position.x,
+        z: m.position.z,
+      })),
+      boulderSmashed: this.boulder.smashed,
+      playTime: this.elapsed,
+      savedAt: new Date().toISOString(),
+    };
+  }
+
+  private saveGame(): void {
+    writeSave(this.makeSaveData());
+  }
+
+  private restoreSave(data: SaveData): void {
+    this.player.position.x = data.player.x;
+    this.player.position.y = data.player.y;
+    this.player.position.z = data.player.z;
+    this.player.facing = data.player.facing;
+    this.elapsed = data.playTime;
+
+    data.party.forEach((entry, i) => {
+      try {
+        const species = speciesById(entry.speciesId);
+        const creature = new Creature(
+          species,
+          entry.x,
+          entry.z,
+          this.terrain,
+          mulberry32(hash2dInt(this.seed, i, 0x5a7e)),
+        );
+        this.scene.add(creature.model.root);
+        this.party.add(creature);
+      } catch {
+        // Unknown species in an old save: skip it.
+      }
+    });
+    this.hud.setParty(this.party.info());
+
+    if (data.boulderSmashed) {
+      this.boulder.smash(true);
+    }
+  }
+
+  private readonly onBeforeUnload = (): void => {
+    this.saveGame();
+  };
+
   private readonly onResize = (): void => {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
@@ -217,11 +452,13 @@ export class Game {
   dispose(): void {
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
+    window.removeEventListener('beforeunload', this.onBeforeUnload);
     this.input.dispose();
     this.chunks.dispose();
     this.vegetation.dispose();
     this.spawner.dispose();
     this.party.dispose();
+    this.boulder.dispose();
     this.renderer.dispose();
     window.removeEventListener('resize', this.onResize);
   }

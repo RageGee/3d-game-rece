@@ -160,6 +160,31 @@ export class Creature {
     this.heading += diff * Math.min(1, dt * 6);
   }
 
+  /**
+   * Player-controlled riding: move in the given XZ direction at speed.
+   * Skips AI entirely; used while the player is mounted.
+   */
+  ride(dt: number, dirX: number, dirZ: number, speed: number): void {
+    const moving = Math.hypot(dirX, dirZ) > 0.01;
+    if (moving) {
+      const angle = Math.atan2(dirX, dirZ);
+      this.steerToward(angle, dt);
+      // Steep ground slows the mount.
+      const slope = this.terrain.slope(this.position.x, this.position.z);
+      const slow = slope > 0.8 ? 0.45 : 1;
+      this.position.x += Math.sin(this.heading) * speed * slow * dt;
+      this.position.z += Math.cos(this.heading) * speed * slow * dt;
+    }
+    this.position.y = this.terrain.height(this.position.x, this.position.z);
+
+    const targetBlend = moving ? 1 : 0;
+    this.anim.speed += (targetBlend - this.anim.speed) * Math.min(1, dt * 6);
+    this.anim.phase += dt * (1.4 + speed * 0.32 * this.anim.speed);
+    this.model.update(dt, this.anim);
+    this.model.root.position.copy(this.position);
+    this.model.root.rotation.y = this.heading;
+  }
+
   dispose(): void {
     this.model.root.removeFromParent();
     this.model.root.traverse((obj) => {

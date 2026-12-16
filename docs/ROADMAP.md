@@ -17,26 +17,27 @@ First playable region: **Whispering Vale**. Status markers: ✅ done · 🔨 in 
 - [x] HUD (title screen, controls, live stats)
 - **Success condition met:** player can open the browser game and move around a real 3D world.
 
-## Phase 2 — Living landscape 🔨
+## Phase 2 — Living landscape ✅ (core) / 🔨 (polish)
 - [x] Instanced trees, rocks, grass tufts placed deterministically per chunk
 - [ ] Day/night cycle (sun arc, colour grading)
 - [ ] Ambient particles (pollen, mist), birdsong/atmosphere audio hooks
 
-## Phase 3 — Living creatures ⬜
-- [ ] Original procedural creature models (distinct silhouettes, 3 archetypes minimum)
-- [ ] Data-driven species table (id, size, stats, habitat, behaviour, capabilities)
-- [ ] Spawn system tied to biome + chunk determinism
-- [ ] AI states: wander, rest, flee, curious approach (distance-tiered simulation)
-- [ ] Interaction (approach prompt), capture/recruitment, party panel
+## Phase 3 — Living creatures ✅
+- [x] Original procedural creature models (4 species, 4 distinct archetypes)
+- [x] Data-driven species table (id, size, habitat, behaviour, capabilities)
+- [x] Spawn system tied to biome + chunk determinism
+- [x] AI states: wander, flee, curious approach (behaviour-driven)
+- [x] Interaction (hold-E prompt), recruitment, party panel, active selection
 
-## Phase 4 — Creature-powered exploration ⬜
-- [ ] Ground riding (faster travel with ridden creature)
-- [ ] One additional traversal mode (e.g. glide/flight or swimming)
-- [ ] Environmental obstacle solvable by a creature ability (blocked pass)
+## Phase 4 — Creature-powered exploration ✅ (core)
+- [x] Ground riding (mount/dismount, faster travel, sprint gallop)
+- [x] Environmental obstacle solvable by a creature ability (boulder gate: F)
+- [ ] One additional traversal mode (glide/flight or swimming)
 - [ ] Discovery reward when a creature ability opens new ground
 
-## Phase 5 — Persistence & game loop ⬜
-- [ ] Save/load via localStorage (party, position, world seed, discoveries)
+## Phase 5 — Persistence & game loop ✅ (core) / 🔨 (polish)
+- [x] Save/load via localStorage (party, position, seed, smashed state)
+- [x] Autosave + manual save (K) + fresh-world reset (N)
 - [ ] Discovery journal, light progression
 - [ ] Polish pass (feel, feedback, performance)
 
@@ -47,5 +48,20 @@ First playable region: **Whispering Vale**. Status markers: ✅ done · 🔨 in 
 ## Definition of success (tracked honestly)
 The project succeeds when the game launches, the player moves, procedural terrain exists,
 creatures appear and behave, interaction + capture work, at least one creature ability and
-one environmental interaction work, and progress saves locally. Each item is reported as
-verified or unverified in the changelog as it lands.
+one environmental interaction work, and progress saves locally.
+
+Status of the Part 8.1 minimum playable checklist (updated 2026-12-16):
+1. Open in browser ✅ (dev server / live preview)
+2. Third-person character ✅
+3. Explore a real 3D environment ✅
+4. Walk procedural terrain ✅
+5. Encounter creatures ✅
+6. Creatures behaving naturally ✅ (wander/flee/approach AI)
+7. Interact with creatures ✅ (approach + hold-E prompt)
+8. Capture/recruit a creature ✅
+9. View a creature party ✅
+10. Creature-powered traversal ✅ (ground riding)
+11. Creature-powered environmental interaction ✅ (smash the boulder gate)
+12. Save/reload meaningful progress ✅ (localStorage)
+Rendering is verified by a human in the live preview; logic items are covered
+by the automated test suite (40 tests).
