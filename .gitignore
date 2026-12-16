@@ -21,3 +21,6 @@ coverage/
 # Local env (none required today, kept for safety)
 .env
 .env.local
+
+# Research-only web images (copyrighted references — never commit)
+image-search/
