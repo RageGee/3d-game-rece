@@ -123,12 +123,14 @@ class Game {
         onContinue: () => this.continueGame(),
       });
     } catch (err) {
+      // transient CDN failures are retried inside the loader; if we still
+      // fail, the title offers a working retry instead of a dead end.
       openTitle(this.overlay, {
-        hasSave: false,
+        hasSave: hasSave(),
         loading: false,
-        error: `Failed to load bestiary data: ${err instanceof Error ? err.message : String(err)}`,
-        onNew: () => undefined,
-        onContinue: () => undefined,
+        error: `Failed to load bestiary data: ${err instanceof Error ? err.message : String(err)} — press a button to retry`,
+        onNew: () => void this.boot(),
+        onContinue: () => void this.boot(),
       });
     }
     requestAnimationFrame((t) => this.frame(t));

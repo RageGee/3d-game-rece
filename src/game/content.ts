@@ -65,18 +65,42 @@ export function indexContent(data: Omit<GameContent, 'manifest'> & { manifest?: 
  * Fetch the whole dataset. `base` defaults to Vite's BASE_URL + data/.
  * Works in dev ('/data/…') and under a project Pages base ('/repo/data/…').
  */
+/** fetch with bounded retries — static hosts occasionally 503 under burst. */
+async function fetchJsonRetry(url: string, tries = 4): Promise<unknown> {
+  let lastStatus = 0;
+  for (let attempt = 0; attempt < tries; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 150 * attempt));
+    try {
+      const res = await fetch(url);
+      lastStatus = res.status;
+      if (res.ok) return await res.json();
+    } catch {
+      /* network blip — retry */
+    }
+  }
+  throw new Error(`content file missing: ${url} (${lastStatus})`);
+}
+
+/** run promise-producing tasks with a small concurrency window. */
+async function inBatches<T>(items: T[], width: number, fn: (t: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const workers = Array.from({ length: Math.min(width, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++;
+      await fn(items[i]);
+    }
+  });
+  await Promise.all(workers);
+}
+
 export async function loadContent(base?: string): Promise<ContentDB> {
   const root = base ?? `${import.meta.env.BASE_URL}data/`;
-  const manifestRes = await fetch(`${root}manifest.json`);
-  if (!manifestRes.ok) throw new Error(`content manifest missing (${manifestRes.status})`);
-  const manifest = (await manifestRes.json()) as ContentManifest;
+  const manifest = (await fetchJsonRetry(`${root}manifest.json`)) as ContentManifest;
 
   const fetched = new Map<string, unknown>();
-  await Promise.all(manifest.files.map(async (f) => {
-    const res = await fetch(`${root}${f.path}`);
-    if (!res.ok) throw new Error(`content file missing: ${f.path} (${res.status})`);
-    fetched.set(f.path, await res.json());
-  }));
+  await inBatches(manifest.files, 6, async (f) => {
+    fetched.set(f.path, await fetchJsonRetry(`${root}${f.path}`));
+  });
 
   const pick = <T>(path: string, fallback: T): T => {
     const v = fetched.get(path);
