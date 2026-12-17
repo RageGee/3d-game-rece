@@ -1,14 +1,17 @@
 /**
- * Character factory — ~1,030 generated townsfolk plus the 10 fixed story cast.
- * Unique names, unique ids, varied modular appearances, functional roles
- * (merchants bound to shops, trainers with real teams, quest givers…).
+ * Character factory — ~1,075 generated townsfolk plus the 10 fixed story cast
+ * (STORY_CAST in world.ts, the single source of truth for story names/ids).
+ * Schema-conformant CharacterDef records: unique names/ids, modular
+ * appearances, functional roles (merchants bound to shops, trainers with
+ * real teams, quest givers with questIds written back by quests.ts).
  */
 import type {
-  CharacterDef, Appearance, PersonalityTrait, ShopDef,
-  TownDef, WorldDef, EncounterTable,
+  Appearance, BuildKind, CharacterDef, CharacterRole, EncounterTable,
+  ShopDef, TownDef, WorldDef,
 } from '../../../src/content/schema.ts';
 import { makeCharacterName } from '../lib/characterNames.ts';
 import { Gen, subSeed, MASTER_SEED, IdPool, slugify, clamp } from '../lib/util.ts';
+import { STORY_CAST } from './world.ts';
 
 const SKINS = ['#f2c9a5', '#e0ac82', '#c98a5f', '#9c6644', '#7a4a2e', '#5b3520'];
 const HAIRS = ['short', 'cropped', 'long', 'ponytail', 'braided', 'topknot', 'wild', 'bald', 'bob', 'mohawk'];
@@ -16,7 +19,7 @@ const HAIR_COLORS = ['#2b2118', '#4a3423', '#7a5230', '#b98a45', '#d9c46a', '#8a
 const OUTFITS = ['tunic', 'coat', 'apron', 'robe', 'leathers', 'caleche', 'wrap', 'brigandine', 'dress', 'tabard'];
 const OUTFIT_COLORS = ['#7a4a2e', '#3f5f4a', '#4a4f7a', '#7a3f52', '#6b6b3a', '#3a5a6b', '#6b4a7a', '#5a5a5a'];
 const ACCENTS = ['#c94f4f', '#4f8fc9', '#5fc97a', '#c9a94f', '#9f5fc9', '#c97a4f', '#4fc9c1', '#c9c94f'];
-const BUILDS = ['slight', 'average', 'sturdy', 'tall', 'broad'];
+const BUILDS: BuildKind[] = ['slim', 'stocky', 'tall', 'short', 'round'];
 
 const QUIRKS = [
   'collects lost buttons', 'talks to bees', 'hums half-remembered sea shanties',
@@ -35,9 +38,9 @@ const QUIRKS = [
   'races pigeons and claims victories',
 ];
 
-const TEMPERAMENTS: Temperament[] = ['docile', 'skittish', 'territorial', 'curious', 'fierce', 'playful', 'stoic', 'mischievous'];
+const TRAITS: string[] = ['brave', 'cautious', 'curious', 'grumpy', 'cheerful', 'shy', 'proud', 'kind', 'sly', 'earnest', 'dreamy', 'blunt', 'gentle', 'competitive', 'mysterious', 'stubborn'];
 
-const GREETINGS: Record<CharacterDef['role'], string[]> = {
+const GREETINGS: Record<CharacterRole, string[]> = {
   villager: ['Morning! Mind the loose cobble.', 'Lovely day for it.', 'You are not from around here, are you?'],
   merchant: ['Looking to trade? I keep honest scales.', 'Best stock this side of the Loom.', 'Take your time — the wares are not going anywhere.'],
   guard: ['State your business. ...Joking. Mostly.', 'Keep your line tidy out there.', 'Trouble walks two-legged more often than four.'],
@@ -48,8 +51,24 @@ const GREETINGS: Record<CharacterDef['role'], string[]> = {
   healer: ['Breathe. You are safe here.', 'Let me see those wounds — the wilds are unkind.', 'Rest first, questions after.'],
   innkeep: ['Room and a warm meal — the Loom provides.', 'You look like the road sat on your shoulders.', 'Fire is lit, kettle is on.'],
   station: ['Everything you need for the craft, right here.', 'The station is yours while you work.', 'Mind the tongs — they bite.'],
-  traveler: ['Just passing through. You?', 'I have walked every road on the map — twice.', 'Ask me about anywhere. I have probably slept in it.'],
+  story: ['The threads brought you here for a reason.', 'Sit a moment. Stories keep better than coins.', 'You have the look of someone the Loom is watching.'],
   factionLeader: ['You have the look of someone the Loom is watching.', 'Stand tall — the threads notice posture.', 'We do not refuse those who offer honest help.'],
+  elder: ['Young bones, old roads.', 'I remember when the Seals sang every dawn.', 'Ask. I have outlived most of my secrets.'],
+  bard: ['Just passing through. You?', 'I have walked every road on the map — twice.', 'Ask me about anywhere. I have probably slept in it.'],
+  chef: ['Taste this — needs salt or needs nothing?', 'A fed weaver is a fast weaver.', 'Sit. The pot is never empty for good company.'],
+  warden: ['The grove decides who is worthy.', 'Steel does not care about excuses.', 'Answer carefully — the Seal is listening.'],
+};
+
+const STORY_GREETINGS: Record<string, string> = {
+  main: 'The Loom does not wait, and neither should you. Walk with me.',
+  rival: 'You again! Good — I was worried the road would get boring.',
+  keeper: 'Ah — a fresh thread. Sit. The seals will keep.',
+  trainer: 'Stand straight. Now — show me you can hold a line.',
+  seal1: 'The grove decides who is worthy. I merely ask it politely.',
+  seal2: 'Steel does not care about excuses. Bring me your best and we will talk.',
+  seal3: 'Oh! A visitor. Do you see the way the light frays here? No? Hold still.',
+  villain: 'You stitched your way all this way to stop me? How charming.',
+  merchant: 'Trade, tales, or tide-times — I sell all three.',
 };
 
 function pick<T>(g: Gen, arr: T[]): T { return arr[g.int(0, arr.length - 1)]; }
@@ -57,17 +76,17 @@ function pick<T>(g: Gen, arr: T[]): T { return arr[g.int(0, arr.length - 1)]; }
 function makeAppearance(g: Gen): Appearance {
   return {
     skin: pick(g, SKINS),
-    hair: { style: pick(g, HAIRS), color: pick(g, HAIR_COLORS) },
-    outfit: { style: pick(g, OUTFITS), color: pick(g, OUTFIT_COLORS) },
+    hair: pick(g, HAIRS),
+    hairColor: pick(g, HAIR_COLORS),
+    outfit: pick(g, OUTFITS),
+    outfitColor: pick(g, OUTFIT_COLORS),
     accent: pick(g, ACCENTS),
     build: pick(g, BUILDS),
-    eyes: pick(g, ['#3a2f24', '#2e4a5a', '#4a5a3a', '#5a3a2e', '#3a3a4a', '#6a5a3a']),
   };
 }
 
 const VILLAGER_JOBS = ['farmer', 'fisher', 'gatherer', 'weaver', 'miner', 'baker', 'carpenter',
   'herbalist', 'storyteller', 'courier', 'stablehand', 'launderer', 'gardener', 'painter', 'fiddlemaker'];
-
 const ARTISAN_JOBS = ['blacksmith', 'tailor', 'cooper', 'fletcher', 'jeweller', 'potter', 'scribe', 'carver'];
 const RESEARCHER_JOBS = ['archivist', 'field researcher', 'rune scholar', 'history keeper', 'mapmaker'];
 const GUARD_JOBS = ['gate watch', 'path warden', 'ranger', 'escort', 'night watch'];
@@ -96,12 +115,11 @@ export function buildCharacters(
     return a;
   };
 
-  const personality = (): { primary: PersonalityTrait; secondary: PersonalityTrait; quirk: string } => {
-    const traits: PersonalityTrait[] = ['brave', 'cautious', 'curious', 'grumpy', 'cheerful', 'shy', 'proud', 'kind', 'sly', 'earnest', 'dreamy', 'blunt', 'gentle', 'competitive', 'mysterious', 'stubborn'];
-    const a = pick(g, traits);
-    let b = pick(g, traits);
-    while (b === a) b = pick(g, traits);
-    return { primary: a, secondary: b, quirk: pick(g, QUIRKS) };
+  const personality = (): string[] => {
+    const a = pick(g, TRAITS);
+    let b = pick(g, TRAITS);
+    while (b === a) b = pick(g, TRAITS);
+    return [a, b, pick(g, QUIRKS)];
   };
 
   const trainerLevel = (tier: number): number => clamp(4 + tier * 7 + g.int(-2, 3), 4, 55);
@@ -125,34 +143,23 @@ export function buildCharacters(
   };
 
   /* ---------------------- fixed story cast --------------------------- */
-  const storySpecs: { id: string; name: string; role: CharacterDef['role']; profession: string; town: string; personality: { primary: PersonalityTrait; secondary: PersonalityTrait; quirk: string }; relationship?: CharacterDef['relationship']; greeting: string }[] = [
-    { id: 'ch_story_reeve', name: 'Mara Reave', role: 'factionLeader', profession: 'Captain of the Loomwardens', town: 'loomreach', personality: { primary: 'earnest', secondary: 'blunt', quirk: 'rehearses speeches to seagulls' }, greeting: 'The Loom does not wait, and neither should you. Walk with me.' },
-    { id: 'ch_story_wren', name: 'Wren Ashvale', role: 'traveler', profession: 'Wandering weaver', town: 'loomreach', personality: { primary: 'competitive', secondary: 'cheerful', quirk: 'wins arguments with timing' }, relationship: { type: 'rival', ch2: 'ch_story_captain' }, greeting: 'You again! Good — I was worried the road would get boring.' },
-    { id: 'ch_story_keeper', name: 'Old Thessaly', role: 'researcher', profession: 'Loomkeeper', town: 'loomreach', personality: { primary: 'mysterious', secondary: 'kind', quirk: 'never finishes a story on purpose' }, greeting: 'Ah — a fresh thread. Sit. The seals will keep.' },
-    { id: 'ch_story_captain', name: 'Bram Ironsong', role: 'guard', profession: 'Watch Captain', town: 'loomreach', personality: { primary: 'proud', secondary: 'blunt', quirk: 'inspects everyone’s posture' }, relationship: { type: 'rival', ch2: 'ch_story_wren' }, greeting: 'Stand straight. Now — show me you can hold a line.' },
-    { id: 'ch_story_verdant', name: 'Sylva Rootcaller', role: 'factionLeader', profession: 'Voice of the Verdant Concord', town: 'thornhaven', personality: { primary: 'gentle', secondary: 'stubborn', quirk: 'apologizes before duels' }, greeting: 'The grove decides who is worthy. I merely ask it politely.' },
-    { id: 'ch_story_iron', name: 'Halvard Clank', role: 'factionLeader', profession: 'Foreman of the Iron Synod', town: 'giltmarch', personality: { primary: 'grumpy', secondary: 'earnest', quirk: 'greets people with torque readings' }, greeting: 'Steel does not care about excuses. Bring me your best and we will talk.' },
-    { id: 'ch_story_aether', name: 'Nim of the Long Sky', role: 'factionLeader', profession: 'Chair of the Aether Collegium', town: 'craghold', personality: { primary: 'dreamy', secondary: 'curious', quirk: 'forgets their own questions' }, greeting: 'Oh! A visitor. Do you see the way the light frays here? No? Hold still.' },
-    { id: 'ch_story_frayhand', name: 'The Frayhand', role: 'factionLeader', profession: 'Voice of the Unravelers', town: 'starfall', personality: { primary: 'mysterious', secondary: 'sly', quirk: 'smiles at torn things' }, greeting: 'You stitched your way all this way to stop me? How charming.' },
-    { id: 'ch_story_harbor', name: 'Petra Marline', role: 'merchant', profession: 'Harbormaster & provisioner', town: 'brackwater', personality: { primary: 'cheerful', secondary: 'sly', quirk: 'barter-dances with sea shanties' }, greeting: 'Trade, tales, or tide-times — I sell all three.' },
-    { id: 'ch_story_guildmaster', name: 'Zephie Dustwhistle', role: 'factionLeader', profession: 'Guildmaster of the Sandstriders', town: 'emberfall', personality: { primary: 'playful', secondary: 'brave', quirk: 'races every stranger to the dunes' }, greeting: 'If you can keep up with the guild, you can keep up with me.' },
-  ];
-
-  for (const spec of storySpecs) {
-    const appearance = freshAppearance();
+  for (const spec of STORY_CAST) {
+    usedNames.add(spec.name);
     out.push({
       id: spec.id,
       name: spec.name,
       town: spec.town,
       profession: spec.profession,
       role: spec.role,
+      faction: spec.faction,
       personality: spec.personality,
-      greeting: spec.greeting,
+      portraitSeed: Math.abs(hashId(spec.id)),
+      greeting: STORY_GREETINGS[spec.storyTag] ?? spec.profession + '. The threads brought you here for a reason.',
       idle: ['The weave holds... for now.', 'You feel that? The threads hum louder near the seals.', 'Keep your line tidy out there.'],
-      farewell: ['Walk straight and the wilds will respect you.', 'Come back when the seals sing.', 'The road remembers careful feet.'],
-      appearance,
-      relationship: spec.relationship,
-      lore: `${spec.profession} of the age of fraying. ${spec.personality.quirk.replace(/^./, (c) => c.toUpperCase())}.`,
+      farewell: pick(g, ['Walk straight and the wilds will respect you.', 'Come back when the seals sing.', 'The road remembers careful feet.']),
+      appearance: freshAppearance(),
+      storyTag: spec.storyTag,
+      lore: `${spec.profession} of the age of fraying. ${spec.personality[2].replace(/^./, (c) => c.toUpperCase())}.`,
     });
   }
 
@@ -170,12 +177,11 @@ export function buildCharacters(
   for (const town of world.towns) {
     const biomeId = town.biome ?? 'meadow';
     const townShops = shopsByTown.get(town.id) ?? [];
-    const target = Math.max(20, townCount(town) - 0); // story cast counted separately when in this town
-    const storyHere = storySpecs.filter((s) => s.town === town.id).length;
+    const storyHere = STORY_CAST.filter((s) => s.town === town.id).length;
+    const target = Math.max(20, townCount(town) - storyHere);
 
-    // role layout for this town
-    const layout: CharacterDef['role'][] = [];
-    for (const sh of townShops) layout.push('merchant');
+    const layout: CharacterRole[] = [];
+    for (let mi = 0; mi < townShops.length; mi++) layout.push('merchant');
     const guards = clamp(2 + town.tier, 2, 5);
     for (let i = 0; i < guards; i++) layout.push('guard');
     const trainers = clamp(3 + town.tier, 3, 7);
@@ -186,10 +192,10 @@ export function buildCharacters(
     for (let i = 0; i < artisans; i++) layout.push('artisan');
     layout.push('researcher');
     layout.push('healer', 'innkeep');
-    if (town.stations.some((s) => s.kind === 'forge' || s.kind === 'alchemyTable' || s.kind === 'loom')) layout.push('station');
-    if (g.chance(0.3)) layout.push('traveler');
+    if (town.stations.includes('forge') || town.stations.includes('alchemyTable') || town.stations.includes('loom')) layout.push('station');
+    if (g.chance(0.3)) layout.push('bard');
 
-    const filler = target - storyHere - layout.length;
+    const filler = target - layout.length;
     for (let i = 0; i < filler; i++) layout.push('villager');
 
     let merchantIdx = 0;
@@ -198,7 +204,6 @@ export function buildCharacters(
     for (let i = 0; i < layout.length; i++) {
       const role = layout[i];
       let name = makeCharacterName(g, usedNames);
-      // rare name collision across towns (pool is large but be safe)
       while (seenNames.has(name)) name = makeCharacterName(g, usedNames);
       seenNames.add(name);
 
@@ -206,12 +211,14 @@ export function buildCharacters(
       let profession: string;
       switch (role) {
         case 'merchant': {
-          const kinds = townShops[merchantIdx]?.kinds ?? ['general'];
+          const kind = townShops[merchantIdx]?.kind ?? 'general';
           merchantIdx++;
-          profession = kinds.includes('weapon') ? 'weaponsmith'
-            : kinds.includes('armor') ? 'armourer'
-            : kinds.includes('sigil') ? 'sigil broker'
-            : kinds.includes('consumable') ? 'apothecarist' : 'shopkeeper';
+          profession = kind === 'weapon' ? 'weaponsmith'
+            : kind === 'armor' ? 'armourer'
+            : kind === 'sigil' ? 'sigil broker'
+            : kind === 'apothecary' ? 'apothecarist'
+            : kind === 'grocer' ? 'grocer'
+            : kind === 'oddities' ? 'curio dealer' : 'shopkeeper';
           break;
         }
         case 'guard': profession = pick(g, GUARD_JOBS); break;
@@ -222,19 +229,21 @@ export function buildCharacters(
         case 'innkeep': profession = 'innkeep'; break;
         case 'station': profession = 'station keeper'; break;
         case 'questGiver': profession = pick(g, VILLAGER_JOBS); break;
-        case 'traveler': profession = 'traveller'; break;
+        case 'bard': profession = 'travelling bard'; break;
         default: profession = pick(g, VILLAGER_JOBS);
       }
 
       const ch: CharacterDef = {
         id: ids.claim(`ch_${slugify(name)}_${i}`),
         name, town: town.id, profession, role,
+        faction: town.faction,
         personality: p,
+        portraitSeed: g.int(0, 0x7fffffff),
         greeting: pick(g, GREETINGS[role]),
         idle: [pick(g, QUIRKS).replace(/^./, (c) => c.toUpperCase()) + '... where was I?'],
-        farewell: pick(g, [['Until the threads cross again.', 'Safe roads.', 'Mind the weather.', 'Come back rich in stories.']]),
+        farewell: pick(g, ['Until the threads cross again.', 'Safe roads.', 'Mind the weather.', 'Come back rich in stories.']),
         appearance: freshAppearance(),
-        lore: `A ${profession} in ${town.name} who ${p.quirk}.`,
+        lore: `A ${profession} in ${town.name} who ${p[2]}.`,
       };
 
       if (role === 'merchant') {
@@ -243,34 +252,52 @@ export function buildCharacters(
       }
       if (role === 'trainer') {
         const level = trainerLevel(town.tier);
-        ch.trainer = { team: trainerTeam(biomeId, level), level };
-        ch.dialogue = { accept: 'You want a round? Good — my team is rested.', win: 'Well threaded. You fight with style.', lose: 'Ha! Back to the training post for me.' };
+        ch.trainer = {
+          team: trainerTeam(biomeId, level),
+          reward: 100 + level * 14,
+          winLine: 'Well threaded. You fight with style.',
+          loseLine: 'Ha! Back to the training post for me.',
+        };
       }
 
       out.push(ch);
     }
 
     // relationships inside town: partners & siblings & mentor links
-    const townsFolk = out.filter((c) => c.town === town.id && c.relationship === undefined);
+    const townsFolk = out.filter((c) => c.town === town.id && c.storyTag === undefined);
     for (let i = 0; i < townsFolk.length; i++) {
       const a = townsFolk[i];
       const roll = g.float();
       if (roll < 0.10 && i + 1 < townsFolk.length) {
         const b = townsFolk[i + 1];
-        a.relationship = { type: 'partner', ch2: b.id };
-        b.relationship = { type: 'partner', ch2: a.id };
+        if (!a.relationship && !b.relationship) {
+          a.relationship = { type: 'partner', ch2: b.id };
+          b.relationship = { type: 'partner', ch2: a.id };
+        }
       } else if (roll < 0.18 && i + 3 < townsFolk.length) {
         const b = townsFolk[i + 2];
-        a.relationship = { type: 'sibling', ch2: b.id };
-        b.relationship = { type: 'sibling', ch2: a.id };
+        if (!a.relationship && !b.relationship) {
+          a.relationship = { type: 'sibling', ch2: b.id };
+          b.relationship = { type: 'sibling', ch2: a.id };
+        }
       }
     }
     const townTrainers = out.filter((c) => c.town === town.id && c.role === 'trainer');
     if (townTrainers.length > 0 && g.chance(0.6)) {
-      const mentee = townsFolk.find((c) => c.role === 'questGiver' || c.role === 'villager');
-      if (mentee) mentee.relationship = { type: 'mentor', ch2: townTrainers[0].id };
+      const mentee = townsFolk.find((c) => c.role === 'questGiver' || c.role === 'villager' && !c.relationship);
+      if (mentee && !mentee.relationship) mentee.relationship = { type: 'mentor', ch2: townTrainers[0].id };
     }
   }
 
   return out;
+}
+
+/** tiny stable string hash for portrait seeds */
+function hashId(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h | 0;
 }

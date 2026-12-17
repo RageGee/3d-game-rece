@@ -25,7 +25,7 @@ export function buildItems(): ItemDef[] {
   const items: ItemDef[] = [];
 
   /* ------------------------------------------------------------ weapons */
-  const weaponClasses: { cls: WeaponClass; word: string; bias: Partial<Record<StatKey, number>>; blurb: string }[] = [
+  const weaponClasses: { cls: WeaponClass; word: string; bias: Partial<Record<StatKey | 'acc', number>>; blurb: string }[] = [
     { cls: 'blade', word: 'Blade', bias: { atk: 1 }, blurb: 'balanced edge' },
     { cls: 'greatblade', word: 'Greatblade', bias: { atk: 1.3, spd: -0.25 }, blurb: 'slow, crushing arc' },
     { cls: 'dagger', word: 'Dagger', bias: { atk: 0.8, spd: 0.3 }, blurb: 'quick, accurate strikes' },
@@ -40,7 +40,7 @@ export function buildItems(): ItemDef[] {
       const base = 10 + tier * 8;
       const stats: Partial<Record<StatKey, number>> = {};
       for (const [k, mult] of Object.entries(w.bias)) {
-        if (typeof mult !== 'number') continue;
+        if (typeof mult !== 'number' || k === 'acc') continue;
         stats[k as StatKey] = Math.max(2, Math.round(base * mult * (mult < 0 ? 1 : 1)));
       }
       items.push(it({

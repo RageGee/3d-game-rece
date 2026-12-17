@@ -6,15 +6,14 @@
 import type {
   CharacterDef, DialogueGraph, DialogueNode, DialogueEffect, QuestDef, SpeciesDef,
 } from '../../../src/content/schema.ts';
-import { Gen, subSeed, MASTER_SEED } from '../lib/util.ts';
+import { MASTER_SEED } from '../lib/util.ts';
 
 export function buildDialogue(
-  seed: number = MASTER_SEED,
+  _seed: number = MASTER_SEED,
   characters: CharacterDef[],
   quests: QuestDef[],
   species: SpeciesDef[],
 ): DialogueGraph[] {
-  const g = new Gen(subSeed(seed, 'dialogue'));
   const graphs: DialogueGraph[] = [];
   const charIds = new Set(characters.map((c) => c.id));
   const questIds = new Set(quests.map((q) => q.id));
@@ -39,10 +38,10 @@ export function buildDialogue(
           { text: 'Not yet.', next: 'end' },
         ] }),
       who: node('who',
-        'Mara Reave, Captain of the Loomwardens. We keep the roads, the towns, and the old promises. The Loom is fraying — the Seals are failing — and we are running out of careful hands.',
+        'Hesper Ashford, Reeve of Loomreach. We keep the roads, the towns, and the old promises. The Loom is fraying — the Seals are failing — and we are running out of careful hands.',
         { speaker: S, next: 'start' }),
       accept: node('accept',
-        'Spoken straight. Here — your sigils and a little coin. When you feel ready, talk to Captain Bram at the gate. He will test you properly.',
+        'Spoken straight. Here — your sigils and a little coin. When you feel ready, talk to Captain Hadwin at the gate. He will test you properly.',
         { speaker: S, effect: { type: 'startQuest', quest: 'q_main_first_thread' }, next: 'grant1' }),
       grant1: node('grant1', 'Take these sigils. Threads are cheaper than regrets.',
         { speaker: S, effect: { type: 'giveItem', item: 'it_sigil_crude', qty: 1 }, next: 'grant2' }),
@@ -108,7 +107,7 @@ export function buildDialogue(
           { text: 'Farewell.', next: 'end' },
         ] }),
       about: node('about',
-        'Verdant under the First Trees at Thornhaven. Iron at the forge-yards of Giltmarch. Aether high in Craghold. The Wardens will test you — lose nothing, gain everything.',
+        'Verdant under the First Trees at Thornhaven. Iron at the forge-yards of Emberfall. Aether deep in Frostmere. The Wardens will test you — lose nothing, gain everything.',
         { speaker: 'ch_story_keeper', next: 'start' }),
       finish: node('finish',
         'Then hold still... the Loom hums without you. It would rather hum with. Give me the thread — and the world a moment to breathe.',
@@ -153,7 +152,7 @@ export function buildDialogue(
   });
 
   /* --------------------- starter selection -------------------------- */
-  const starterByType = new Map(species.filter((s) => s.flags.starter).map((s) => [s.types[0], s.id]));
+  const starterByType = new Map<string, string>(species.filter((s) => s.flags.starter).map((s) => [s.types[0], s.id]));
   const fallbackStarter = starterByType.values().next().value as string | undefined
     ?? [...speciesIds][0];
 

@@ -11,9 +11,14 @@ const TIER_PLANK = ['pine', 'oak', 'ironbark', 'blackwood', 'sunbleached', 'glow
 export function buildRecipes(): RecipeDef[] {
   const out: RecipeDef[] = [];
   let n = 0;
-  const add = (r: Omit<RecipeDef, 'id' | 'xp'> & { xp?: number }): void => {
+  const add = (r: Omit<RecipeDef, 'id' | 'xp' | 'discovery'> & { xp?: number; discovery?: RecipeDef['discovery'] }): void => {
     n++;
-    out.push({ id: `rc_${String(n).padStart(3, '0')}_${r.result.item.replace(/_/g, '')}`, xp: r.xp ?? 15 + r.result.qty * 5, ...r });
+    out.push({
+      id: `rc_${String(n).padStart(3, '0')}_${r.result.item.replace(/_/g, '')}`,
+      xp: r.xp ?? 15 + r.result.qty * 5,
+      discovery: 'known' as const,
+      ...r,
+    });
   };
 
   /* ---------------------------------------------------------- weapons */

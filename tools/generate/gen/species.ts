@@ -114,7 +114,7 @@ const GLOBAL_VOCAB = [
 function makeStats(g: Gen, role: CombatRole, bst: number): BaseStats {
   const profile = ROLE_PROFILE[role];
   const sum = profile.reduce((a, b) => a + b, 0);
-  const raw = profile.map((mult, i) => {
+  const raw = profile.map((mult) => {
     const jitter = 0.92 + g.float() * 0.16;
     return (bst * (mult / sum)) * jitter;
   });
@@ -271,7 +271,6 @@ export function buildSpecies(
   types: TypeSystem,
 ): SpeciesBundle {
   const typeColors = new Map<TypeId, string>(types.defs.map((t) => [t.id, t.color]));
-  const allTypes = types.defs.map((t) => t.id);
   const species: SpeciesDef[] = [];
   const evolutions: EvolutionDef[] = [];
   const usedNames = new Set<string>();

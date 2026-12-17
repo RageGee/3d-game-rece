@@ -19,6 +19,8 @@ export function validateBundle(b: Bundle): string[] {
   const biomeIds = new Set(b.biomes.map((x) => x.id));
   const characterIds = new Set(b.characters.map((c) => c.id));
   const shopIds = new Set(b.shops.map((s) => s.id));
+  const ROLE_SET = new Set(['merchant', 'questGiver', 'guard', 'trainer', 'artisan', 'researcher',
+    'healer', 'innkeep', 'station', 'villager', 'story', 'factionLeader', 'elder', 'bard', 'chef', 'warden']);
   const questIds = new Set(b.quests.map((q) => q.id));
   const battleIds = new Set(b.battles.map((x) => x.id));
   const skillIds = new Set(b.skills.map((s) => s.id));
@@ -167,7 +169,7 @@ export function validateBundle(b: Bundle): string[] {
     if (!itemIds.has(e.item)) err(`loot ${lt.id} unknown item ${e.item}`);
     else sourceable.add(e.item);
   }
-  for (const sh of b.shops) for (const st of sh.stock) {
+  for (const sh of b.shops) for (const st of sh.inventory) {
     if (!itemIds.has(st.item)) err(`shop ${sh.id} unknown item ${st.item}`);
     else sourceable.add(st.item);
   }
@@ -220,11 +222,17 @@ export function validateBundle(b: Bundle): string[] {
 
   /* ---- shops ---- */
   const seenShop = new Set<string>();
+  const shopKinds = new Set(['general', 'weapon', 'armor', 'apothecary', 'sigil', 'grocer', 'oddities']);
   for (const sh of b.shops) {
     if (seenShop.has(sh.id)) err(`duplicate shop ${sh.id}`);
     seenShop.add(sh.id);
-    if (sh.stock.length < 3) err(`shop ${sh.id} too small (${sh.stock.length})`);
+    if (!shopKinds.has(sh.kind)) err(`shop ${sh.id} bad kind ${sh.kind}`);
+    if (sh.inventory.length < 3) err(`shop ${sh.id} too small (${sh.inventory.length})`);
     if (sh.buyRate <= 0 || sh.buyRate > 1) err(`shop ${sh.id} bad buyRate`);
+    for (const st of sh.inventory) {
+      if (!itemIds.has(st.item)) err(`shop ${sh.id} unknown item ${st.item}`);
+      if (typeof st.price !== 'number' || st.price <= 0) err(`shop ${sh.id} missing price for ${st.item}`);
+    }
   }
 
   /* ---- characters ---- */
@@ -236,11 +244,19 @@ export function validateBundle(b: Bundle): string[] {
     if (seenChName.has(c.name)) err(`duplicate character name ${c.name}`);
     seenChName.add(c.name);
     if (!c.town || (!biomeFreeTown(b, c.town) && c.town !== 'road')) err(`character ${c.id} unknown town ${c.town}`);
-    if (c.faction && !b.factions.some((f) => f.id === c.faction)) err(`character ${c.id} unknown faction ${c.faction}`);
+    if (!c.faction || !b.factions.some((f) => f.id === c.faction)) err(`character ${c.id} unknown faction ${c.faction}`);
     if (c.shopId && !shopIds.has(c.shopId)) err(`character ${c.id} unknown shop ${c.shopId}`);
     for (const q of c.questIds ?? []) if (!questIds.has(q)) err(`character ${c.id} unknown quest ${q}`);
+    if (!ROLE_SET.has(c.role)) err(`character ${c.id} bad role ${c.role}`);
+    if (!Array.isArray(c.personality) || c.personality.length < 2) err(`character ${c.id} bad personality`);
+    if (typeof c.portraitSeed !== 'number') err(`character ${c.id} missing portraitSeed`);
+    const ap = c.appearance;
+    if (!ap || !ap.skin || !ap.hair || !ap.hairColor || !ap.outfit || !ap.outfitColor || !ap.build) err(`character ${c.id} incomplete appearance`);
+    if (c.relationship && !characterIds.has(c.relationship.ch2)) err(`character ${c.id} unknown relationship target ${c.relationship.ch2}`);
     if (c.role === 'trainer' && (!c.trainer || c.trainer.team.length === 0)) err(`trainer ${c.id} has no team`);
     if (c.trainer) {
+      if (!(c.trainer.reward > 0)) err(`trainer ${c.id} bad reward`);
+      if (!c.trainer.winLine || !c.trainer.loseLine) err(`trainer ${c.id} missing win/lose lines`);
       for (const t of c.trainer.team) {
         if (!speciesIds.has(t.species)) err(`trainer ${c.id} unknown species ${t.species}`);
         if (t.level < 1 || t.level > 75) err(`trainer ${c.id} bad level ${t.level}`);
@@ -256,26 +272,31 @@ export function validateBundle(b: Bundle): string[] {
     seenQ.add(q.id);
     if (!characterIds.has(q.giver)) err(`quest ${q.id} unknown giver ${q.giver}`);
     if (q.objectives.length === 0) err(`quest ${q.id} has no objectives`);
+    if (!(q.difficulty >= 1 && q.difficulty <= 5)) err(`quest ${q.id} bad difficulty`);
     for (const o of q.objectives) {
       if (o.count < 1) err(`quest ${q.id} objective count < 1`);
+      if (!o.label) err(`quest ${q.id} objective missing label`);
+      if (!o.kind) err(`quest ${q.id} objective missing kind`);
+      if (o.biome && !b.biomes.some((bi) => bi.id === o.biome)) err(`quest ${q.id} unknown biome ${o.biome}`);
       if (o.kind === 'catch' || o.kind === 'defeat') {
         if (o.species && !speciesIds.has(o.species)) err(`quest ${q.id} unknown species ${o.species}`);
         if (o.type && !typeIds.has(o.type)) err(`quest ${q.id} unknown type ${o.type}`);
-        if (!o.species && !o.type) err(`quest ${q.id} objective needs species or type`);
+        if (!o.species && !o.type && !o.biome) err(`quest ${q.id} catch/defeat objective needs species, type or biome`);
       }
-      if ((o.kind === 'gather' || o.kind === 'craft' || o.kind === 'deliver') && o.item && !itemIds.has(o.item))
+      if ((o.kind === 'gather' || o.kind === 'craft' || o.kind === 'deliver') && (!o.item || !itemIds.has(o.item)))
         err(`quest ${q.id} unknown item ${o.item}`);
       if (o.kind === 'deliver' && o.target && !characterIds.has(o.target))
         err(`quest ${q.id} unknown deliver target ${o.target}`);
       if (o.kind === 'talk' && o.target && !characterIds.has(o.target))
         err(`quest ${q.id} unknown talk target ${o.target}`);
-      if (o.kind === 'reach' && o.target && !b.world.pois.some((p) => p.id === o.target) && !b.world.towns.some((t) => t.id === o.target))
+      if (o.kind === 'reach' && !o.biome && o.target && !b.world.pois.some((p) => p.id === o.target) && !b.world.towns.some((t) => t.id === o.target))
         err(`quest ${q.id} unknown reach target ${o.target}`);
+      if (o.kind === 'reach' && !o.biome && !o.target) err(`quest ${q.id} reach objective needs target or biome`);
       if (o.kind === 'boss' && o.target && !battleIds.has(o.target))
         err(`quest ${q.id} unknown battle ${o.target}`);
     }
     for (const r of q.rewards.items) if (!itemIds.has(r.item)) err(`quest ${q.id} unknown reward item ${r.item}`);
-    for (const p of q.prereq ?? []) if (!questIds.has(p)) err(`quest ${q.id} unknown prerequisite ${p}`);
+    for (const p of q.prerequisites ?? []) if (!questIds.has(p)) err(`quest ${q.id} unknown prerequisite ${p}`);
     if (q.next && !questIds.has(q.next)) err(`quest ${q.id} unknown next ${q.next}`);
     if (!q.lines) err(`quest ${q.id} missing spoken lines`);
   }
@@ -287,7 +308,11 @@ export function validateBundle(b: Bundle): string[] {
       if (!speciesIds.has(t.species)) err(`battle ${bt.id} unknown species ${t.species}`);
       if (t.level < 1 || t.level > 80) err(`battle ${bt.id} bad level ${t.level}`);
     }
-    if (!bt.rewards || bt.rewards.coins < 0) err(`battle ${bt.id} bad reward`);
+    if (!bt.reward || bt.reward.coins < 0 || bt.reward.exp < 0) err(`battle ${bt.id} bad reward`);
+    for (const it of bt.reward.items) if (!itemIds.has(it.item) || it.qty < 1) err(`battle ${bt.id} bad reward item ${it.item}`);
+    if (!bt.intro || !bt.winLine || !bt.loseLine) err(`battle ${bt.id} missing lines`);
+    if (!['trainer', 'leader', 'rift', 'boss', 'rival'].includes(bt.kind)) err(`battle ${bt.id} bad kind ${bt.kind}`);
+    if (bt.reward.standing && !b.factions.some((f) => f.id === bt.reward.standing!.faction)) err(`battle ${bt.id} unknown standing faction`);
   }
 
   /* ---- dialogue ---- */

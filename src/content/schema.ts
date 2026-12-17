@@ -204,6 +204,8 @@ export interface SpeciesDef {
     starter?: boolean;
     fossil?: boolean;
   };
+  /** Alternate forms (aether variants) unlocked by condition. */
+  forms?: FormDef[];
   heightM: number;
   weightKg: number;
 }
@@ -268,6 +270,10 @@ export interface CharacterDef {
     loseLine: string;
   };
   storyTag?: string;   // links to main-story dialogue/battles
+  /** Social links within a town (written by the character factory). */
+  relationship?: { type: 'partner' | 'sibling' | 'mentor' | 'rival'; ch2: string };
+  /** One-line flavor written by the factory. */
+  lore?: string;
 }
 
 /* ------------------------------------------------------------------ items */
@@ -387,7 +393,8 @@ export interface QuestObjective {
   species?: string;
   type?: TypeId;
   item?: string;
-  target?: string;    // character / poi id
+  target?: string;    // character / poi / town id
+  biome?: string;     // biome id for catch/defeat/reach in the wild
   count: number;
   label: string;      // shown in quest log
 }

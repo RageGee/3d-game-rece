@@ -4,10 +4,7 @@
  * `serializeBundle` turns it into the sharded files the game loads.
  */
 import type {
-  AbilityDef, BattleDef, CharacterDef, ContentManifest, DialogueGraph,
-  EncounterTable, EvolutionDef, FactionDef, ItemDef, LootTable, MoveDef,
-  QuestDef, RecipeDef, ShopDef, SpeciesDef, SkillDef, TypeSystem, BiomeDef,
-  WeatherDef, WorldDef, WorldEventDef,
+  GameContent, ContentManifest, EvolutionDef,
 } from '../../src/content/schema.ts';
 import { SCHEMA_VERSION } from '../../src/content/schema.ts';
 import { MASTER_SEED, shard, subSeed, toJson } from './lib/util.ts';
@@ -28,28 +25,12 @@ import { buildCharacters } from './gen/characters.ts';
 import { buildQuests } from './gen/quests.ts';
 import { buildDialogue } from './gen/dialogue.ts';
 
-export interface Bundle {
-  types: TypeSystem;
-  skills: SkillDef[];
-  biomes: BiomeDef[];
-  weather: WeatherDef[];
-  world: WorldDef;
-  factions: FactionDef[];
-  events: WorldEventDef[];
-  abilities: AbilityDef[];
-  moves: MoveDef[];
-  items: ItemDef[];
-  recipes: RecipeDef[];
-  species: SpeciesDef[];
-  evolutions: EvolutionDef[];
-  encounters: EncounterTable[];
-  loot: LootTable[];
-  shops: ShopDef[];
-  battles: BattleDef[];
-  characters: CharacterDef[];
-  quests: QuestDef[];
-  dialogue: DialogueGraph[];
-}
+/**
+ * The factory bundle is exactly the game's content contract minus the
+ * manifest (which is derived afterwards). Typing it as Omit<GameContent…>
+ * makes tsc enforce every generator's output shape against the schema.
+ */
+export type Bundle = Omit<GameContent, 'manifest'>;
 
 export interface FileSpec {
   path: string;
