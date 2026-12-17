@@ -99,6 +99,7 @@ export function serializeBundle(b: Bundle): FileSpec[] {
   push('events.json', b.events, b.events.length);
   push('abilities.json', b.abilities, b.abilities.length);
   push('moves.json', b.moves, b.moves.length);
+  push('items.json', b.items, b.items.length);
   push('recipes.json', b.recipes, b.recipes.length);
   push('evolutions.json', b.evolutions, b.evolutions.length);
   push('encounters.json', b.encounters, b.encounters.length);

@@ -3,7 +3,7 @@
  * design docs promise, plus full validator + determinism.
  */
 import { describe, expect, it } from 'vitest';
-import { buildContent } from '../tools/generate/build.ts';
+import { buildContent, buildManifest, serializeBundle } from '../tools/generate/build.ts';
 import { validateBundle } from '../tools/generate/validate.ts';
 
 const bundle = buildContent();
@@ -73,5 +73,26 @@ describe('MYTHWEAVE generated content', () => {
   it('is deterministic — two builds are byte-identical', () => {
     const again = buildContent();
     expect(JSON.stringify(again)).toBe(JSON.stringify(bundle));
+  });
+
+  it('serializes every collection into the file manifest (loader contract)', () => {
+    const files = serializeBundle(bundle);
+    const paths = new Set(files.map((f) => f.path));
+    const manifest = buildManifest(bundle, files);
+    // every top-level record collection must be on disk, items included
+    for (const required of [
+      'types.json', 'skills.json', 'biomes.json', 'weather.json', 'world.json',
+      'factions.json', 'events.json', 'abilities.json', 'moves.json', 'items.json',
+      'recipes.json', 'evolutions.json', 'encounters.json', 'loot.json',
+      'shops.json', 'battles.json', 'quests.json', 'manifest.json',
+    ]) {
+      if (required === 'manifest.json') continue;
+      expect(paths.has(required), required).toBe(true);
+    }
+    expect(manifest.files.some((f) => f.path === 'items.json')).toBe(true);
+    expect(manifest.counts.items).toBe(bundle.items.length);
+    // every shard file listed
+    expect(paths.has('species/shard-00.json')).toBe(true);
+    expect(manifest.files.length).toBe(files.length);
   });
 });
