@@ -4,7 +4,7 @@
  *
  * Written from scratch for this project (deterministic, dependency-free).
  */
-import { hash2d } from '../core/rng';
+import { hash2d } from '../core/rng.ts';
 
 function fade(t: number): number {
   // Quintic fade curve (C2 continuous) - smooth, no grid artifacts.
@@ -16,7 +16,11 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 export class ValueNoise {
-  constructor(private readonly seed: number) {}
+  private readonly seed: number;
+
+  constructor(seed: number) {
+    this.seed = seed;
+  }
 
   /** Single octave value noise in [-1, 1]. */
   noise2(x: number, y: number): number {

@@ -1,17 +1,21 @@
 {
-  "name": "whispering-vale",
+  "name": "mythweave",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Infinite procedural 3D creature adventure - a browser game. First playable region: Whispering Vale.",
+  "description": "MYTHWEAVE: The Living Bestiary — a 2.5D pixelated creature-collection RPG. Browser build.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "generate": "node tools/generate/main.ts",
+    "verify": "npm run generate && npm test && npm run build"
   },
   "dependencies": {
+    "@fontsource/press-start-2p": "^5.3.1",
+    "@fontsource/silkscreen": "^5.3.1",
     "three": "^0.187.0"
   },
   "devDependencies": {
