@@ -17,6 +17,8 @@ export interface MenuDeps {
   toast(msg: string): void;
   save(): void;
   notify(ev: QuestEvent): string[];
+  /** called whenever any panel closes (restores world mode) */
+  onClosed?(): void;
 }
 
 type Tab = 'party' | 'dex' | 'bag' | 'quests' | 'save';
@@ -34,6 +36,7 @@ export function openMenu(root: HTMLElement, deps: MenuDeps): void {
 
   const close = (): void => {
     panel.remove();
+    deps.onClosed?.();
   };
 
   const header = el(`
@@ -48,10 +51,9 @@ export function openMenu(root: HTMLElement, deps: MenuDeps): void {
       <div class="menu-meta">${game.coins} ◈ motes · ${game.name}</div>
       <button class="btn tiny ghost" data-close>✕ Esc</button>
     </div>
-    <div class="menu-body"></div>
   `);
-  panel.appendChild(header);
-  const body = header.querySelector('.menu-body') as HTMLElement;
+  const body = el('<div class="menu-body"></div>');
+  panel.append(header, body);
 
   header.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => {
     b.addEventListener('click', () => {
@@ -177,16 +179,18 @@ export function openMenu(root: HTMLElement, deps: MenuDeps): void {
     const caught = Object.values(game.dex).filter((d) => d.caught).length;
     const seen = Object.values(game.dex).filter((d) => d.seen).length;
     const head = el(`
-      <div class="dex-head">
-        <div>Caught <b>${caught}</b> / ${db.species.length} · Seen <b>${seen}</b></div>
-        <input class="dex-search" placeholder="Search name or #…" value="${dexQuery}"/>
-        <select class="dex-type">
-          <option value="">all types</option>
-          ${db.types.defs.map((t) => `<option value="${t.id}" ${dexType === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
-        </select>
+      <div class="dex-wrap">
+        <div class="dex-head">
+          <div>Caught <b>${caught}</b> / ${db.species.length} · Seen <b>${seen}</b></div>
+          <input class="dex-search" placeholder="Search name or #…" value="${dexQuery}"/>
+          <select class="dex-type">
+            <option value="">all types</option>
+            ${db.types.defs.map((t) => `<option value="${t.id}" ${dexType === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="dex-grid"></div>
+        <div class="dex-more"></div>
       </div>
-      <div class="dex-grid"></div>
-      <div class="dex-more"></div>
     `);
     body.appendChild(head);
     const q = dexQuery.trim().toLowerCase();
@@ -453,12 +457,12 @@ export function openShop(root: HTMLElement, deps: MenuDeps, shopId: string): voi
       <div class="menu-meta">${game.coins} ◈ motes</div>
       <button class="btn tiny ghost" data-close>✕</button>
     </div>
-    <div class="menu-body"></div>
   `);
-  panel.appendChild(body);
+  const bodyBody = el('<div class="menu-body"></div>');
+  panel.append(body, bodyBody);
 
   const render = (): void => {
-    const host = body.querySelector('.menu-body') as HTMLElement;
+    const host = bodyBody;
     clear(host);
     const list = el('<div class="bag-list"></div>');
     if (mode === 'buy') {
@@ -523,7 +527,10 @@ export function openShop(root: HTMLElement, deps: MenuDeps, shopId: string): voi
     body.querySelector('[data-buy]')!.classList.remove('active');
     render();
   });
-  body.querySelector('[data-close]')?.addEventListener('click', () => panel.remove());
+  body.querySelector('[data-close]')?.addEventListener('click', () => {
+    panel.remove();
+    deps.onClosed?.();
+  });
   render();
 }
 
@@ -574,7 +581,10 @@ export function openStorage(root: HTMLElement, deps: MenuDeps): void {
     cols.appendChild(col('Party', game.party, 'party'));
     cols.appendChild(col('Storage', game.box, 'box'));
     panel.appendChild(cols);
-    panel.querySelector('[data-close]')?.addEventListener('click', () => panel.remove());
+    panel.querySelector('[data-close]')?.addEventListener('click', () => {
+      panel.remove();
+      deps.onClosed?.();
+    });
   };
   render();
 }
@@ -595,9 +605,9 @@ export function openQuestBoard(root: HTMLElement, deps: MenuDeps, townId: string
         <div class="menu-meta">posted work in this town</div>
         <button class="btn tiny ghost" data-close>✕</button>
       </div>
-      <div class="menu-body"></div>
     `));
-    const body = panel.querySelector('.menu-body') as HTMLElement;
+    const body = el('<div class="menu-body"></div>');
+    panel.appendChild(body);
     const wrap = el('<div class="quest-list"></div>');
     const section = (title: string, qs: QuestDef[], canAccept: boolean): void => {
       if (!qs.length) return;
@@ -625,7 +635,10 @@ export function openQuestBoard(root: HTMLElement, deps: MenuDeps, townId: string
       wrap.appendChild(el('<div class="empty-note">Nothing posted right now.</div>'));
     }
     body.appendChild(wrap);
-    panel.querySelector('[data-close]')?.addEventListener('click', () => panel.remove());
+    panel.querySelector('[data-close]')?.addEventListener('click', () => {
+      panel.remove();
+      deps.onClosed?.();
+    });
   };
   function giverTown(q: QuestDef): string {
     const giver = db.characters.find((c) => c.id === q.giver);
@@ -648,9 +661,9 @@ export function openCraft(root: HTMLElement, deps: MenuDeps, station: string | n
         <div class="menu-meta">${game.coins} ◈</div>
         <button class="btn tiny ghost" data-close>✕</button>
       </div>
-      <div class="menu-body"></div>
     `));
-    const body = panel.querySelector('.menu-body') as HTMLElement;
+    const body = el('<div class="menu-body"></div>');
+    panel.appendChild(body);
     const wrap = el('<div class="bag-list"></div>');
     const recipes = station
       ? db.recipes.filter((r) => r.station === station)
@@ -696,7 +709,10 @@ export function openCraft(root: HTMLElement, deps: MenuDeps, station: string | n
       wrap.appendChild(row);
     }
     body.appendChild(wrap);
-    panel.querySelector('[data-close]')?.addEventListener('click', () => panel.remove());
+    panel.querySelector('[data-close]')?.addEventListener('click', () => {
+      panel.remove();
+      deps.onClosed?.();
+    });
   };
   render();
 }

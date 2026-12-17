@@ -1,111 +1,21 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MYTHWEAVE: The Living Bestiary — Deployment Test</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --ink: #e8e4d8;
-    --dim: #9a94a8;
-    --loom: #7fe0c3;
-    --fray: #c94f6f;
-    --gold: #ffd76a;
-    --bg: #14121c;
-    --panel: #1e1b2a;
-    --edge: #35304a;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font-family: "Silkscreen", monospace; line-height: 1.7;
-    background-image: radial-gradient(ellipse at 50% -10%, #2a2440 0%, var(--bg) 60%);
-    min-height: 100vh;
-  }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 48px 20px 80px; }
-  .tag {
-    display: inline-block; border: 2px solid var(--loom); color: var(--loom);
-    padding: 6px 12px; font-size: 12px; letter-spacing: 2px; margin-bottom: 28px;
-    box-shadow: 4px 4px 0 rgba(127, 224, 195, .25);
-  }
-  h1 {
-    font-family: "Press Start 2P", monospace; font-size: clamp(22px, 5vw, 40px);
-    line-height: 1.4; margin: 0 0 8px; color: var(--gold);
-    text-shadow: 4px 4px 0 #5a3a1a;
-  }
-  h2 { font-size: 18px; color: var(--loom); margin: 44px 0 14px; letter-spacing: 1px; }
-  p.lead { color: var(--dim); font-size: 16px; max-width: 640px; }
-  .ok {
-    background: var(--panel); border: 2px solid var(--loom); padding: 16px 18px;
-    margin: 28px 0; box-shadow: 6px 6px 0 rgba(127, 224, 195, .18);
-  }
-  .ok b { color: var(--loom); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
-  .stat {
-    background: var(--panel); border: 2px solid var(--edge); padding: 14px;
-    text-align: center; box-shadow: 4px 4px 0 rgba(0, 0, 0, .35);
-  }
-  .stat .n { display: block; font-family: "Press Start 2P", monospace; font-size: 20px; color: var(--gold); margin-bottom: 8px; }
-  .stat .l { font-size: 12px; color: var(--dim); letter-spacing: 1px; }
-  ul.docs { list-style: none; padding: 0; }
-  ul.docs li { margin: 8px 0; }
-  ul.docs a {
-    color: var(--ink); text-decoration: none; border-bottom: 2px dotted var(--edge);
-    padding: 4px 2px; display: inline-block;
-  }
-  ul.docs a:hover { color: var(--loom); border-color: var(--loom); }
-  ul.docs span { color: var(--dim); font-size: 13px; margin-left: 10px; }
-  .foot { margin-top: 56px; color: var(--dim); font-size: 13px; border-top: 2px solid var(--edge); padding-top: 18px; }
-  .foot b { color: var(--fray); }
-  .pulse { animation: pulse 1.6s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .45; } }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <div class="tag">GITHUB PAGES · DEPLOYMENT TEST</div>
-  <h1>MYTHWEAVE<br>THE LIVING BESTIARY</h1>
-  <p class="lead">A 2.5D creature-collection RPG. This page confirms the repository's
-  GitHub Pages deployment from branch <code>arena/05d66577-3d-game-rece</code>, folder <code>/docs</code>.</p>
-
-  <div class="ok">
-    <b>✔ IF YOU CAN READ THIS, THE PIPELINE IS LIVE.</b><br>
-    Source: <b>arena/05d66577-3d-game-rece</b> → /docs → ragegee.github.io/3d-game-rece/
-    <span class="pulse">▮</span>
-  </div>
-
-  <h2>◆ Generated content (validated, deterministic)</h2>
-  <div class="grid">
-    <div class="stat"><span class="n">1,710</span><span class="l">SPECIES</span></div>
-    <div class="stat"><span class="n">1,085</span><span class="l">CHARACTERS</span></div>
-    <div class="stat"><span class="n">132</span><span class="l">QUESTS</span></div>
-    <div class="stat"><span class="n">359</span><span class="l">ITEMS</span></div>
-    <div class="stat"><span class="n">208</span><span class="l">RECIPES</span></div>
-    <div class="stat"><span class="n">312</span><span class="l">MOVES</span></div>
-    <div class="stat"><span class="n">120</span><span class="l">ABILITIES</span></div>
-    <div class="stat"><span class="n">9</span><span class="l">TOWNS · 10 BIOMES</span></div>
-    <div class="stat"><span class="n">55</span><span class="l">SHOPS</span></div>
-    <div class="stat"><span class="n">51</span><span class="l">DIALOGUES</span></div>
-    <div class="stat"><span class="n">18</span><span class="l">TYPES</span></div>
-    <div class="stat"><span class="n">54</span><span class="l">LOOT TABLES</span></div>
-  </div>
-
-  <h2>◆ Design & engineering docs</h2>
-  <ul class="docs">
-    <li><a href="GAME-VISION.md">GAME-VISION.md</a><span>what the game is</span></li>
-    <li><a href="ENGINE-EVALUATION.md">ENGINE-EVALUATION.md</a><span>Godot vs Three.js vs Bevy…</span></li>
-    <li><a href="ARCHITECTURE.md">ARCHITECTURE.md</a><span>prototype structure</span></li>
-    <li><a href="ROADMAP.md">ROADMAP.md</a><span>delivery plan</span></li>
-    <li><a href="CREATURE-DESIGN-FRAMEWORK.md">CREATURE-DESIGN-FRAMEWORK.md</a><span>art & anatomy rules</span></li>
-    <li><a href="PHASE5_VERIFICATION.md">PHASE5_VERIFICATION.md</a><span>verification log</span></li>
-  </ul>
-
-  <div class="foot">
-    Next: ship the playable build (Vite → static game) to this deployment.<br>
-    Regenerate content any time with <b>npm run generate</b> · verify with <b>npm run verify</b>.
-  </div>
-</div>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="MYTHWEAVE: The Living Bestiary — a 2.5D creature-collection RPG. Walk the frayed world, bind 1,710 original species, and reweave the Seals."
+    />
+    <title>MYTHWEAVE: The Living Bestiary</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c1420'/%3E%3Cpath d='M6 16 Q11 6 16 16 T26 16' stroke='%23d9a441' stroke-width='3' fill='none'/%3E%3Ccircle cx='16' cy='16' r='3.4' fill='%235fd9c4'/%3E%3C/svg%3E"
+    />
+    <script type="module" crossorigin src="./assets/index-Ccrd_vwN.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-FXmjD2lH.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
 </html>

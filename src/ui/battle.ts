@@ -29,7 +29,9 @@ const STATUS_BADGES: Record<string, string> = {
 export class BattleUI {
   private root: HTMLElement | null = null;
   private state: BattleState | null = null;
-  private ctx: BattleContext;
+  private ctx!: BattleContext;
+  private db!: ContentDB;
+  private game!: GameState;
   private panel: HTMLElement | null = null;
   private busy = false;
   private phase: 'menu' | 'move' | 'bag' | 'party' | 'force' | 'end' = 'menu';
@@ -38,22 +40,26 @@ export class BattleUI {
   private rngSeed = 1;
   private onEndCb: BattleOpts['onEnd'] | null = null;
 
-  constructor(private readonly db: ContentDB, private readonly game: GameState) {
-    this.ctx = {
-      chart: db.types.chart,
-      movesById: new Map(db.moves.map((m) => [m.id, m])),
-      itemsById: new Map(db.items.map((i) => [i.id, i])),
-      abilitiesById: new Map(db.abilities.map((a) => [a.id, a])),
-      speciesById: db.speciesById,
-      rng: mulberry32(1),
-    };
-  }
+  constructor(
+    private readonly getDb: () => ContentDB,
+    private readonly getGame: () => GameState,
+  ) {}
 
   get active(): boolean {
     return this.state !== null;
   }
 
   open(root: HTMLElement, opts: BattleOpts): void {
+    this.db = this.getDb();
+    this.game = this.getGame();
+    this.ctx = {
+      chart: this.db.types.chart,
+      movesById: new Map(this.db.moves.map((m) => [m.id, m])),
+      itemsById: new Map(this.db.items.map((i) => [i.id, i])),
+      abilitiesById: new Map(this.db.abilities.map((a) => [a.id, a])),
+      speciesById: this.db.speciesById,
+      rng: mulberry32(1),
+    };
     this.onEndCb = opts.onEnd;
     this.root = root;
     this.rngSeed = (Date.now() ^ (this.game.steps * 2654435761)) >>> 0;
@@ -141,6 +147,8 @@ export class BattleUI {
           <div class="sprite-slot mine">${spriteImg(mine.species.art, 'back', 4).outerHTML}</div>
         </div>
       </div>
+    `));
+    p.appendChild(el(`
       <div class="battle-hud">
         <div class="battle-log">${this.logs.slice(-7).map((l) => `<div class="log-line">${l}</div>`).join('')}</div>
         <div class="battle-actions"></div>
