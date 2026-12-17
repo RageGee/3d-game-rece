@@ -50,6 +50,8 @@ export interface CreatureInstance {
   status: StatusAilment | null;
   /** status-specific counters (toxin stacks, lull turns) */
   statusData: number;
+  /** persistent current HP between battles; undefined = full */
+  hp?: number;
   formId?: string;
   caughtWith?: string;
   shiny?: boolean;
@@ -210,9 +212,11 @@ export function makeBattlerFor(inst: CreatureInstance, ctx: BattleContext): Batt
     }
   }
   const abId = species.abilities.common[0] ?? 'ab_keeneye';
+  const curHp = Math.max(1, Math.min(inst.hp ?? stats.hp, stats.hp));
+  inst.hp = curHp;
   return {
     inst, species, level: inst.level,
-    hp: inst.status === null ? stats.hp : stats.hp, // status persists but hp resets per battle
+    hp: curHp,
     maxHp: stats.hp, stats,
     stages: {}, confusion: 0, flinched: false, protectedTurn: false,
     endureUsed: false, secondWindUsed: false,
@@ -775,7 +779,20 @@ export interface TurnOutcome {
   events: string[];
 }
 
+/** Write live battle HP back onto the creature instances (persistence). */
+export function syncBattleHp(state: BattleState): void {
+  for (const side of [state.player, state.foe]) {
+    for (const b of side.team) b.inst.hp = Math.max(0, Math.round(b.hp));
+  }
+}
+
 export function takeTurn(state: BattleState, action: BattleAction, ctx: BattleContext): TurnOutcome {
+  const out = takeTurnImpl(state, action, ctx);
+  syncBattleHp(out.state);
+  return out;
+}
+
+function takeTurnImpl(state: BattleState, action: BattleAction, ctx: BattleContext): TurnOutcome {
   const events: string[] = [];
   if (state.result !== 'ongoing') return { state, events };
   if (state.awaitingSwitch && action.type !== 'switch') return { state, events };
@@ -871,6 +888,7 @@ function handleFaint(
   state: BattleState, fainted: Battler, winnersSide: BattleSide, ctx: BattleContext, events: string[],
 ): void {
   fainted.hp = 0;
+  fainted.inst.hp = 0;
   fainted.inst.status = null;
   const isPlayerFaint = fainted === activeOf(state.player);
   if (!isPlayerFaint) {
